@@ -37,7 +37,7 @@ def replies() -> Replies:
 async def api(replies: Replies, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Sarvam]:
     monkeypatch.setattr("app.sarvam_api.asyncio.sleep", AsyncMock())
     async with httpx.AsyncClient(transport=httpx.MockTransport(replies)) as client:
-        yield Sarvam(AsyncSarvamAI(api_subscription_key="unused", httpx_client=client))
+        yield Sarvam(client=AsyncSarvamAI(api_subscription_key="unused", httpx_client=client))
 
 
 @pytest.mark.parametrize(("kind", "language"), [("passbook", "hi-IN"), ("payslip", "en-IN")])

@@ -10,7 +10,6 @@ from uuid import uuid4
 
 import httpx
 from sarvamai import AsyncSarvamAI
-from sarvamai.core import ApiError
 
 from app.readers import PaperKind, instructions_for, schema_for
 from app.schemas import Lang
@@ -66,11 +65,8 @@ def _chunks(text: str) -> Iterator[str]:
 
 
 class Sarvam:
-    def __init__(self, client: AsyncSarvamAI | None = None) -> None:
-        try:
-            self.client = client if client is not None else AsyncSarvamAI(timeout=25)
-        except ApiError:
-            raise SarvamProblem("not_configured") from None
+    def __init__(self, api_key: str | None = None, client: AsyncSarvamAI | None = None) -> None:
+        self.client = client or AsyncSarvamAI(api_subscription_key=api_key or "", timeout=25)
 
     async def start_reading(self, kind: PaperKind, pictures: list[bytes], lang: Lang) -> str:
         # The paper's language is independent of the language chosen for the answer.
