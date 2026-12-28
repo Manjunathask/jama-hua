@@ -294,8 +294,8 @@ def draw_passbook(facts: Book, layout: Layout = Layout()) -> tuple[list[Image.Im
                     month
                 ]
                 p.text(60, mid, label, 21, bold=True)
+                row.kind = "opening" if month == 0 else "total"
                 if month == 0:
-                    row.kind = "opening"
                     shares = opening
                 elif month == -1:
                     shares = totals

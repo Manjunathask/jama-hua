@@ -1135,7 +1135,7 @@
         }
       },
       {
-        "kind": "other",
+        "kind": "total",
         "wage_month": {
           "value": null,
           "raw": null,
@@ -1205,7 +1205,7 @@
         }
       },
       {
-        "kind": "other",
+        "kind": "total",
         "wage_month": {
           "value": null,
           "raw": null,
