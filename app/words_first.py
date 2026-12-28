@@ -9,7 +9,7 @@ from functools import lru_cache
 from app.config import ROOT
 from app.schemas import Lang
 
-FOLDER = ROOT / "public" / "first" / "words"
+FOLDER = ROOT / "app" / "texts"
 LANGUAGES = ("en-IN", "hi-IN", "kn-IN")
 MOST_VALUES = 12
 # What the phone may put into a sentence: numbers, dates and short names. Never a whole text.

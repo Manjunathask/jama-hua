@@ -42,6 +42,7 @@ from app.schemas import (
 )
 from app.signing import BadSignature, Expired, Signer, secret_from
 from app.words import lines_for
+from app.words_first import FOLDER
 
 MAX_BODY = 4_200_000
 MAX_SOUND = 2_000_000
@@ -313,5 +314,7 @@ async def write_letter(request: Request, wanted: LetterRequest) -> LetterReply:
     return LetterReply(subject=subject, body="\n\n".join(paragraphs), native=native)
 
 
+# The screens and the voice share these files. Vercel copies a mounted folder to its CDN.
+app.mount("/first/words", StaticFiles(directory=FOLDER), name="words")
 if not os.environ.get("VERCEL") and (config.ROOT / "public").is_dir():
     app.mount("/", StaticFiles(directory=config.ROOT / "public", html=True), name="public")
