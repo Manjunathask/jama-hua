@@ -125,6 +125,15 @@ def test_passbook_of_another_year():
     assert states(r) == ["not_covered"] * 3
 
 
+def test_a_doubtful_year_counts_only_if_every_deposit_agrees():
+    passbook = book([JUL])
+    passbook.financial_year.confidence = 0.79
+    r = check(ask(slips("07", "08"), passbook))
+    assert (states(r), r.months[1].proof) == (["arrived", "missing"], "printed_date")
+    passbook.financial_year.value = "2025-2026"
+    assert states(check(ask(slips("07", "08"), passbook))) == ["arrived", "not_covered"]
+
+
 def test_no_year_printed_and_nothing_after_the_month():
     r = check(ask(slips("07", "08"), book([JUL], year=None)))
     assert states(r) == ["arrived", "not_covered"]
@@ -226,6 +235,27 @@ def test_another_persons_passbook():
     r = check(ask(slips("07"), book([JUL], uan="999888777666")))
     assert r.verdict == "cannot_tell"
     assert "different_person" in r.reasons
+
+
+def test_doubtful_papers_of_two_people_still_stop():
+    """Sarvam is less sure of names and numbers on a passbook of two pages."""
+    passbook = book([JUL], name="Imran S", uan="999888777666", member="XXBNG05792520000016476")
+    for reading in (passbook.member_name, passbook.uan, passbook.member_id):
+        reading.confidence = 0.79
+    r = check(ask(slips("07", "08"), passbook))
+    assert (r.verdict, r.reasons) == ("cannot_tell", ["different_person"])
+
+
+def test_one_doubtful_digit_does_not_split_a_person():
+    passbook = book([JUL], uan="100200300401")
+    passbook.uan.confidence = 0.79
+    assert check(ask(slips("07"), passbook)).verdict == "all_arrived"
+
+
+def test_a_doubtful_account_number_still_stops():
+    passbook = book([JUL], member="BGBNG00123450000099999")
+    passbook.member_id.confidence = 0.79
+    assert check(ask(slips("07", "08"), passbook)).reasons == ["different_account"]
 
 
 def test_another_name_when_no_uan_is_printed():

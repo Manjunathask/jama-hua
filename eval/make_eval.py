@@ -36,7 +36,8 @@ def cases() -> list[dict]:
     add("one late", "mixed", "savitha", "all_arrived", {7: "arrived", 8: "arrived_late"})
     add("one missing", "mixed", "savitha", "missing", {9: "missing", 10: "arrived"})
     add("stopped", "stopped", "imran", "missing", {7: "arrived", 8: "missing", 9: "missing", 10: "missing"})
-    add("short", "short", "lakshmi", "short", {8: "arrived", 9: "short", 10: "arrived"})
+    # Before it says less arrived, the app asks the person to confirm the amount on the payslip.
+    add("short", "short", "lakshmi", "needs_answer", {8: "arrived", 9: "unsure", 10: "arrived"})
     add("too soon", "early", "savitha", "waiting", {10: "arrived", 11: "waiting"})
     add("wrong year", "complete", "savitha", "cannot_tell", {8: "not_covered"}, 2025)
     add("another person", "complete", "imran", "cannot_tell", {7: "unsure"})

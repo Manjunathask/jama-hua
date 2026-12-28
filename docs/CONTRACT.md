@@ -27,6 +27,8 @@ Money is whole rupees. Printed paise are rounded half up. Two amounts match when
 ```
 
 - `page` starts at 1. The box is a fraction of the upright picture, from its top left. It can be `null`.
+- A box with `"wide": true` is only the area that holds the value. Sarvam often gives every passbook row the box of the whole table.
+- Months and dates are read exactly as printed, and code turns them into values. A label that names two months names none.
 - A value that was not found is `null` with confidence 0.
 - A value is **clear** when the person confirmed it, or its confidence is at least 0.80. Otherwise it is **doubtful**.
 
@@ -43,14 +45,16 @@ We never ask Document AI for net pay, bank details, address or Aadhaar.
 - A credit before the first day of the wage month also gives `month_label_unclear`. If only a due month is printed, the credit must be on or after the first day of that due month.
 
 **2. Do the papers belong together?**
-- Compare people first across all papers. Different clear UANs or plainly different clear names give `different_person`. Equal clear UANs settle the name for that pair.
-- Compare the payslips with each other. Different clear member IDs or plainly different clear company names give `two_jobs`. No answer can join two jobs.
-- Compare the one job with the passbook. Different clear member IDs give `different_account`. The same company can give one worker two member IDs.
-- Ask `same_employer` only when comparing a payslip with the passbook, their member IDs are not both clear and their clear company names plainly differ. A no gives `different_employer`.
+- Doubtful names and numbers count here too. They cannot settle anything, but if they contradict another paper the check stops.
+- Compare people first across all papers. Equal UANs settle it for that pair. Otherwise different clear UANs or plainly different names give `different_person`. A doubtful UAN alone does not split two papers with the same name.
+- Compare the payslips with each other. Different member IDs or plainly different company names give `two_jobs`. No answer can join two jobs.
+- Compare the one job with the passbook. Different member IDs give `different_account`. The same company can give one worker two member IDs.
+- Two member IDs that differ only in how many zeros stand in a row prove nothing either way, because a run of zeros is easily miscounted. Then the company names decide.
+- Ask `same_employer` only when comparing a payslip with the passbook, their member IDs prove nothing and their company names plainly differ. A no gives `different_employer`.
 - Ignore case, punctuation, spacing and words such as Pvt, Ltd, Private, Limited, M/s when comparing names. Allow initials and a different word order. Usual spellings of one name count as the same: Savitha and Savita, Lakshmi and Laxmi. Kavitha and Savitha do not.
 
 **3. Were all rows read?**
-- Two contribution rows count as a repeated reading if their boxes on the same page overlap vertically by more than half the smaller height, or if their wage month, employee amount and credit date match. Treat two absent dates alike for this check. Stop with `rows_do_not_add_up` even if the total matches. Separate instalments on different dates are added.
+- Two contribution rows count as a repeated reading if their boxes on the same page overlap vertically by more than half the smaller height (wide boxes do not count), or if their wage month, employee amount and credit date match. Treat two absent dates alike for this check. Stop with `rows_do_not_add_up` even if the total matches. Separate instalments on different dates are added.
 - Yearly totals and closing balances have kind `total`. Only the employee share on "Total Contributions for the year" can supply the yearly total. Compare it with the separate total field. Use the line if the field is absent. If they disagree, keep the reading that disagrees with the sum of the contributions.
 - A clear yearly total must match the clear contribution amounts exactly, without the ₹2 tolerance. A mismatch gives `rows_do_not_add_up`. Resolve doubtful amounts before trusting the sum.
 - A row still marked `other` with a positive employee share gives `row_not_read`, even if the total matches.
@@ -60,7 +64,8 @@ We never ask Document AI for net pay, bank details, address or Aadhaar.
 **4. Does the passbook cover the month?** Check the printed financial year first when assessing a possible gap.
 - For 2026-2027, only wages from March 2026 through March 2027 are in range. April 2026 through February 2027 are covered. Each March needs a deposit on both sides.
 - Only wage months inside the range can supply `row_before` and `row_after`. They are the original row indices of the nearest earlier and later wage months. Both are needed for `between_deposits`. A late credit for an older year cannot extend the range.
-- Without a clear financial year, use all contribution rows and require `between_deposits`.
+- A doubtful financial year counts if every deposit is for a month inside it, not counting the two Marches.
+- Without a financial year, use all contribution rows and require `between_deposits`.
 
 Otherwise the state is `not_covered`.
 
@@ -130,7 +135,7 @@ Set `answers.passbook_id` to the current passbook's `id` when answering. Clear o
 | Route | In | Out |
 |---|---|---|
 | `GET /api/health` | | `{"ok": true, "live": true}` |
-| `POST /api/papers` | form: `kind`, `lang`, `file` (1 for a payslip, 1 to 3 pictures for a passbook) | `202 {"paper_id": "..."}` |
+| `POST /api/papers` | form: `kind`, `file` (1 for a payslip, 1 to 3 pictures for a passbook) | `202 {"paper_id": "..."}` |
 | `GET /api/papers/{paper_id}` | | `PaperReply` |
 | `POST /api/check` | `CheckRequest` | `CheckReply` |
 | `POST /api/speech` | `SpeechRequest` | `audio/mpeg` |
@@ -156,5 +161,6 @@ Set `answers.passbook_id` to the current passbook's `id` when answering. Clear o
 ## What a model may and may not do
 
 - Document AI reads values. It does not decide anything.
-- Sarvam Prism picks one of the listed intents, with a probability. Below 0.60 the app says it did not hear well.
+- Sarvam Prism picks one of the listed intents and the month that was named, each with a probability. Below 0.40 for the intent, the app says these papers do not tell it that. A month needs more than 0.50, or it is ignored.
+- A question about one month gets the state of that month. "Why is it missing?" gets the general answer only if that month is missing or short.
 - Every sentence with a month, an amount or a name is a fixed template filled by code. No language model writes or changes them.

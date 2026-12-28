@@ -114,10 +114,19 @@ class _Deposits:
         return self.rows[before][-1] if before else None, self.rows[after][0] if after else None
 
 
+def _year_edges(book: Passbook) -> tuple[Month, Month] | None:
+    edges = months.year_edges(book.financial_year.value)
+    if not edges or book.financial_year.clear:
+        return edges
+    # A doubtful year counts if every deposit falls inside it, because a passbook is for one year.
+    paid = [_wage_month(row) for row in book.rows if row.kind == "contribution"]
+    return edges if paid and all(month and edges[0] < month < edges[1] for month in paid) else None
+
+
 def _deposits(request: CheckRequest, result: CheckResult) -> _Deposits:
     book = request.passbook
     wanted = {p.wage_month.value for p in request.payslips}
-    deposits = _Deposits(months.year_edges(_clear(book.financial_year)))
+    deposits = _Deposits(_year_edges(book))
     if _repeated(book.rows):
         result.reasons.append("rows_do_not_add_up")
     if any(r.kind == "other" and (r.employee_share.value or 0) > 0 for r in book.rows):
@@ -149,17 +158,21 @@ def _deposits(request: CheckRequest, result: CheckResult) -> _Deposits:
     return deposits
 
 
-# Rule 2. Check all the papers, including slips with no clear counterpart in the book.
+# Rule 2. Check all the papers, including slips with no clear counterpart in the book. A doubtful
+# name or number still counts here: if it contradicts another paper, going on would be a guess.
 @dataclass
 class _Identity:
     employee: str | None
     employer: str | None
     member_id: str | None
     uan: str | None
+    uan_clear: bool
 
     def different_person(self, other: "_Identity") -> bool:
-        if self.uan and other.uan:
-            return self.uan != other.uan
+        if self.uan and self.uan == other.uan:
+            return False  # twelve digits do not match by accident
+        if self.uan and other.uan and self.uan_clear and other.uan_clear:
+            return True
         return bool(self.employee and other.employee and not names.same_person(self.employee, other.employee))
 
     def same_account(self, other: "_Identity") -> bool | None:
@@ -178,11 +191,11 @@ class _Identity:
 def _check_identity(request: CheckRequest, result: CheckResult) -> None:
     book = request.passbook
     slips = [
-        _Identity(_clear(p.employee_name), _clear(p.employer_name), _clear(p.member_id), _clear(p.uan))
+        _Identity(p.employee_name.value, p.employer_name.value, p.member_id.value, p.uan.value, p.uan.clear)
         for p in request.payslips
     ]
     account = _Identity(
-        _clear(book.member_name), _clear(book.establishment_name), _clear(book.member_id), _clear(book.uan)
+        book.member_name.value, book.establishment_name.value, book.member_id.value, book.uan.value, book.uan.clear
     )
     result.passbook_employer = account.employer
     papers = [*slips, account]

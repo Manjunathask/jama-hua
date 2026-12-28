@@ -6,6 +6,10 @@
 
 ![Four months from a payslip. July, August and October are stamped as deposited, August with the note "came late". September has an empty red box. Beside it: "I could not find the money for September in this passbook."](docs/pictures/answer.png)
 
+Tap a month and it shows why, on both papers:
+
+![September 2026 on both papers. The payslip shows a PF cut of 1,800. The passbook goes from August to October, with a red line between them: "No line for September".](docs/pictures/proof.png)
+
 The same answer in Kannada, as Savitha would see and hear it:
 
 ![The same page in Kannada](docs/pictures/kannada.png)
@@ -24,29 +28,31 @@ At the end of March 2024, employers still owed EPFO ₹16,349.70 crore. ([EPFO A
 4. Tap a month to see both papers, with the exact place marked.
 5. If something is not there, it writes a polite message to your office in English and reads it to you in your language. You send it yourself.
 
-No papers with you? Three made-up workers are ready to try.
+No papers with you? Three made-up workers are ready to try. Their results are what Sarvam really read from their papers.
 
 ## The one rule: never accuse by mistake
 
-A line the app did not find is not proof that money is missing. The model only reads the papers. Plain code decides, and before it says "I could not find it" it must know that:
+A line the app did not find is not proof that money is missing. The model only reads the papers. Plain code decides, and before it says "I could not find it" it checks that:
 
-- both papers belong to the same person and the same PF account
+- nothing on the papers says they belong to different people or PF accounts
 - no line of the passbook was skipped or read twice (the lines must add up to the printed total, or the person looks and confirms)
 - the passbook covers that month
 - the employer's deadline has passed, with 15 days to spare. EPFO moved the deadline for September 2026 to 31 October, and the app knows it
 
 If any of this is unclear, it asks one simple question or says "I cannot tell, so I will not guess".
 
-The rules are in [docs/CONTRACT.md](docs/CONTRACT.md) and the code is in [app/engine.py](app/engine.py). [87 agreed cases](tests/test_golden.py) fix the right answer for each situation, and most were written before the code.
+The rules are in [docs/CONTRACT.md](docs/CONTRACT.md) and the code is in [app/engine.py](app/engine.py). [93 agreed cases](tests/test_golden.py) fix the right answer for each situation, and most were written before the code.
+
+To show you the place, the browser finds each passbook line by itself, from the text inside a PDF or from the ink in a photo ([lines.js](public/js/lines.js)). If it does not see exactly as many deposit lines as Sarvam read, it marks nothing and shows the whole table.
 
 ## Where Sarvam is used
 
 | Product | What it does here | Code |
 |---|---|---|
-| Document AI Extract | Reads both papers, with a confidence and a position for every value. The position lets the app show the exact place on the paper | [readers.py](app/readers.py) |
+| Document AI Extract | Reads both papers. Its confidence tells the app when to ask, and its positions help to show the place on the paper | [readers.py](app/readers.py) |
 | Bulbul v4 Flash | Speaks every sentence, with one calm voice for each language | [sarvam_api.py](app/sarvam_api.py) |
 | Saaras v4 | Hears the question, and the worker's own words for the message | [sarvam_api.py](app/sarvam_api.py) |
-| Sarvam Prism | Picks which question was asked, with a probability. Below 0.60 the app asks again | [ask.py](app/ask.py) |
+| Sarvam Prism | Decides what was asked and which month was meant, in one call. Below a probability of 0.40 the app does not act on it | [ask.py](app/ask.py) |
 | Sarvam Translate | Puts the finished message into the worker's language. A translation that changes a number is not shown | [main.py](app/main.py) |
 
 No language model decides anything. Every spoken result and the English message are fixed sentences, filled in by code. The one free text from a model is the translation of the finished message, and it is not shown if it changed a number.
@@ -63,10 +69,20 @@ Kannada, Hindi and English, and also Tamil, Telugu, Malayalam, Marathi, Bengali,
 
 ## What has been tested, and what has not
 
-- 348 automatic tests pass, including the 87 agreed cases. More than 500 random ones hide, repeat or cut off lines of a passbook to see if the app can be fooled.
-- A separate review tried to get wrong answers out of it and found twelve ways. All twelve are fixed and have tests.
-- **Reading accuracy on the live service has not been measured yet.** The test for it is ready in [eval/](eval/README.md). It counts, on a line of its own, how often the app calls money missing when it is there.
-- It has not been tried with real workers yet.
+Measured on the live service on 28 December 2026:
+
+| What | Result |
+|---|---|
+| Reading 27 pages, 8 of them made to look like tilted, shaded phone photos | 591 of 592 printed values right. The one mistake was an extra zero in a long account number, and the rules allow for that |
+| Deposit lines in 11 passbooks | 75 of 75 found, with every month, date and amount right |
+| Twelve situations, using the passbooks as Sarvam read them | 12 right answers. No month was called missing or short when it was not |
+| Understanding questions in Kannada, Hindi and English | 35 of 36 that we had not used for tuning, and the right month in all 36 |
+| Time to read four payslips and a passbook | 10 seconds |
+
+- We drew all these papers and wrote all these questions ourselves, so real papers and real people will be harder. **It has not been tried on a real passbook or with real workers yet.**
+- 382 automatic tests pass, including the agreed cases. More than 500 random ones hide, repeat or cut off lines of a passbook to see if the app can be fooled.
+- A separate review tried to get wrong answers out of it and found twelve ways. The first live readings showed two more: every line came with the box of the whole table, and doubtful names were ignored. All are fixed and have tests.
+- To measure it again, see [eval/](eval/README.md).
 
 ## Limits
 
@@ -91,8 +107,10 @@ Open http://localhost:8017. The three examples work without a key. To read your 
 ```sh
 pytest                                         # all tests, no key needed
 python -m tools.make_samples                   # draws the made-up papers again
+python -m tools.read_samples                   # reads them with Sarvam. Shows the cost first
 python -m eval.make_eval --out eval/out --seed 7
-python -m eval.run_eval --set eval/out --what cases   # shows the cost first
+python -m eval.run_eval --set eval/out --what cases   # reading accuracy. Shows the cost first
+python -m eval.run_questions                   # understanding of spoken questions
 ```
 
 ## How it was made
