@@ -11,7 +11,7 @@ from app import config
 from app.engine import check
 from app.readers import to_passbook, to_payslip
 from app.sarvam_api import Sarvam, SarvamProblem
-from app.schemas import CheckRequest, Passbook, Payslip
+from app.schemas import CheckRequest, CheckResult, Passbook, Payslip
 
 
 def select(truth: dict, what: str, limit: int | None) -> tuple[dict, list]:
@@ -93,12 +93,30 @@ def score_paper(fields: dict, kind: str, expected: dict, paper: Payslip | Passbo
         compare(fields, "row.", {}, extra)
 
 
-def score_cases(cases: list, papers: dict) -> dict:
-    scores = dict(cases=len(cases), right_verdicts=0, declined=0, missed_missing=0, false_missing_or_short=0)
+def ask_the_person(request: CheckRequest, printed: dict) -> tuple[CheckResult, int]:
+    """Answer "is this right?" like someone with the payslip in hand: confirm the value, or correct it."""
+    request = request.model_copy(deep=True)
+    slips = {slip.id: slip for slip in request.payslips}
+    taps = 0
+    while True:
+        result = check(request)
+        target = next((q.target for q in result.questions if q.code == "confirm_value"), None)
+        if not target or target.paper_id not in slips or taps == 10:
+            return result, taps
+        taps += 1
+        value = printed[target.paper_id]["reading"][target.field]["value"]
+        reading = getattr(slips[target.paper_id], target.field)
+        reading.value, reading.confirmed = value, True
+
+
+def score_cases(cases: list, papers: dict, printed: dict) -> dict:
+    scores = dict(cases=len(cases), right_verdicts=0, confirmed_values=0)
+    scores |= dict(declined=0, missed_missing=0, false_missing_or_short=0)
     states = {}
     for case in cases:
         request = CheckRequest(payslips=[papers[k] for k in case["payslips"]], passbook=papers[case["passbook"]])
-        result = check(request)
+        result, taps = ask_the_person(request, printed)
+        scores["confirmed_values"] += taps
         scores["right_verdicts"] += result.verdict == case["verdict"]
         scores["declined"] += result.verdict in ("cannot_tell", "needs_answer")
         actual = {m.month: m.state for m in result.months}
@@ -119,6 +137,7 @@ def display(report: dict) -> None:
         print(f"{name:34} {c['right']:6} {c['wrong']:6} {c['not_found']:10}")
     if report["cases"]:
         print(f"Right verdicts {report['right_verdicts']} of {report['cases']}")
+        print("Values the person was asked to confirm", report["confirmed_values"])
         print("Month states", report["months"])
         print("Declined", report["declined"])
         print("Missing months missed", report["missed_missing"])
@@ -142,7 +161,7 @@ async def run(folder: Path, what: str, limit: int | None, yes: bool) -> dict:
         paper = to_payslip(raw, key) if kind == "payslip" else to_passbook(raw, key, len(pictures))
         score_paper(fields, kind, item["reading"], paper)
         readings[key] = paper
-    report = dict(pages=pages, fields=fields) | score_cases(cases, readings)
+    report = dict(pages=pages, fields=fields) | score_cases(cases, readings, truth["payslips"])
     (folder / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf8")
     display(report)
     return report

@@ -75,13 +75,14 @@ Measured on the live service on 28 December 2026:
 
 | What | Result |
 |---|---|
-| Reading 27 pages, 8 of them made to look like tilted, shaded phone photos | 591 of 592 printed values right. The one mistake was an extra zero in a long account number, and the rules allow for that |
+| Reading 47 pages, 16 of them made to look like tilted, shaded phone photos | All 712 printed values right |
 | Deposit lines in 11 passbooks | 75 of 75 found, with every month, date and amount right |
-| Twelve situations, using the passbooks as Sarvam read them | 12 right answers. No month was called missing or short when it was not |
+| Twelve situations, with every paper read by Sarvam | 12 right answers. No month was called missing or short when it was not. Four times the app first asked to confirm a value |
 | Understanding questions in Kannada, Hindi and English | 35 of 36 that we had not used for tuning, and the right month in all 36 |
 | Time to read four payslips and a passbook | 10 seconds |
 
 - We drew all these papers and wrote all these questions ourselves, so real papers and real people will be harder. **It has not been tried on a real passbook or with real workers yet.**
+- An earlier run the same day had one mistake in 592 values: an extra zero in a long account number. The rules now allow for a miscounted zero.
 - 382 automatic tests pass, including the agreed cases. More than 500 random ones hide, repeat or cut off lines of a passbook to see if the app can be fooled.
 - A separate review tried to get wrong answers out of it and found twelve ways. The first live readings showed two more: every line came with the box of the whole table, and doubtful names were ignored. All are fixed and have tests.
 - To measure it again, see [eval/](eval/README.md).

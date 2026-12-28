@@ -112,4 +112,4 @@ async def test_runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, drop: boo
     assert await run_eval.run(tmp_path, "cases", None, False) == report
     case["months"]["2026-09"] = "arrived"
     readings = {p.id: p for p in [*slips, book]}
-    assert run_eval.score_cases([case], readings)["false_missing_or_short"] == 1
+    assert run_eval.score_cases([case], readings, truth["payslips"])["false_missing_or_short"] == 1

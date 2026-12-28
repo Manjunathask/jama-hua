@@ -11,4 +11,4 @@ For live readings, put `SARVAM_API_KEY` in `.env` and add `--yes` to the second 
 
 The table and `eval/out/report.json` compare parsed values with `truth.json`. Blank fields on both sides are skipped. An invented value counts as wrong. Only deposit lines are compared, because the answer uses no others. The smudged row is unreadable but still contributes to the printed total.
 
-Cases compare verdicts and month states. Both `cannot_tell` and `needs_answer` count as declines. We count missed missing months and separately count every month called missing or short when the expected state was neither.
+Cases compare verdicts and month states. When the app asks to confirm a payslip value, the runner answers like a person holding the paper, and counts it. Both `cannot_tell` and `needs_answer` count as declines. We count missed missing months and separately count every month called missing or short when the expected state was neither.

@@ -8,7 +8,7 @@ from typing import Any
 from app.schemas import Answers, CheckRequest, Passbook, PassbookRow, Payslip, Read
 
 NAME = "Savitha R"
-COMPANY = "Suvarna Facility Services Pvt Ltd"
+COMPANY = "Namoona Facility Services Pvt Ltd"
 UAN = "100200300400"
 MEMBER = "BGBNG00123450000012345"
 

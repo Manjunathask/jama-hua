@@ -11,9 +11,9 @@ from app.schemas import Passbook, Payslip
 from tools.papers import Book, Slip, Worker, draw_passbook, draw_payslip, jpeg
 
 ROOT = Path(__file__).resolve().parent.parent / "public" / "samples"
-SAVITHA = Worker("savitha", "Savitha R", "Suvarna Facility Services Pvt Ltd", "Office cleaner", 15000, 11)
-IMRAN = Worker("imran", "Imran S", "Neelkamal Security Services", "Security guard", 13000, 12)
-LAKSHMI = Worker("lakshmi", "Lakshmi N", "Kaveri Stitching Unit", "Tailor", 14000, 13)
+SAVITHA = Worker("savitha", "Savitha R", "Namoona Facility Services Pvt Ltd", "Office cleaner", 15000, 11)
+IMRAN = Worker("imran", "Imran S", "Namoona Security Services", "Security guard", 13000, 12)
+LAKSHMI = Worker("lakshmi", "Lakshmi N", "Namoona Stitching Unit", "Tailor", 14000, 13)
 ON_TIME = {m: date(2026, m + 1, d) for m, d in enumerate([12, 10, 13, 11, 14, 28, 12, 14], 4)}
 SAMPLES = [
     (Book(SAVITHA, {m: d if m != 8 else date(2026, 10, 12) for m, d in ON_TIME.items() if m != 9}), 7, "a"),

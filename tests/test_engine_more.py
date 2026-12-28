@@ -204,7 +204,7 @@ def test_names_must_agree_beyond_a_shared_word() -> None:
     assert "different_person" in _checked(ask(papers, book([JUL], name="Savitha Devi"))).reasons
     result = _checked(ask(papers, book([JUL], company="Nilara Facility Services Pvt Ltd")))
     assert [q.code for q in result.questions] == ["same_employer"]
-    same = book([JUL], name="R. Savitha", company="M/s Suvarna Facility-Services Ltd.")
+    same = book([JUL], name="R. Savitha", company="M/s Namoona Facility-Services Ltd.")
     assert _checked(ask(papers, same)).verdict == "all_arrived"
 
 

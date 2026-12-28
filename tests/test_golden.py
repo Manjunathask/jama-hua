@@ -304,12 +304,12 @@ def test_a_miscounted_zero_is_not_another_account():
     mixed = [slip("2026-07", 1800), slip("2026-08", 1800, member=fewer)]
     assert check(ask(mixed, book([JUL, AUG]))).verdict == "all_arrived"
     # The numbers no longer prove it is one job, so the company names must.
-    papers = slips("07"), book([JUL], company="Kaveri Garments", member=fewer)
+    papers = slips("07"), book([JUL], company="Example Garments", member=fewer)
     assert codes(check(ask(*papers))) == ["same_employer"]
 
 
 def test_another_company_is_asked_about():
-    papers = [slip("2026-07", 1800, member=None)], book([JUL], company="Kaveri Garments", member=None)
+    papers = [slip("2026-07", 1800, member=None)], book([JUL], company="Example Garments", member=None)
     assert codes(check(ask(*papers))) == ["same_employer"]
     assert check(ask(*papers, same_employer=True)).verdict == "all_arrived"
     assert check(ask(*papers, same_employer=False)).reasons == ["different_employer"]
@@ -318,9 +318,9 @@ def test_another_company_is_asked_about():
 @pytest.mark.parametrize(
     "company",
     [
-        "M/S SUVARNA FACILITY SERVICES PRIVATE LIMITED",
-        "Suvarna Facility Services Pvt. Ltd.",
-        "SUVARNA FACILITY SERVICES",
+        "M/S NAMOONA FACILITY SERVICES PRIVATE LIMITED",
+        "Namoona Facility Services Pvt. Ltd.",
+        "NAMOONA FACILITY SERVICES",
     ],
 )
 def test_the_same_company_written_differently(company):
@@ -457,7 +457,7 @@ def test_a_gap_we_have_no_payslip_for_is_only_mentioned():
 
 def test_questions_come_in_the_agreed_order():
     papers = [slip("2026-07", 1800, member=None, cut_confidence=0.5), slip("2026-08", 1800, member=None)]
-    r = check(ask(papers, book([JUL], company="Kaveri Garments", member=None, printed=None, total=None)))
+    r = check(ask(papers, book([JUL], company="Example Garments", member=None, printed=None, total=None)))
     order = ["confirm_value", "vpf_inside", "same_employer", "passbook_date", "all_pages", "look_for_row"]
     asked = codes(r)
     assert asked == sorted(asked, key=order.index)
