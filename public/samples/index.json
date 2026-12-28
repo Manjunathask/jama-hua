@@ -1,0 +1,40 @@
+[
+  {
+    "id": "savitha",
+    "payslips": [
+      "savitha/savitha-2026-07.jpg",
+      "savitha/savitha-2026-08.jpg",
+      "savitha/savitha-2026-09.jpg",
+      "savitha/savitha-2026-10.jpg"
+    ],
+    "passbook": [
+      "savitha/savitha-book.jpg"
+    ],
+    "readings": "savitha/readings.json"
+  },
+  {
+    "id": "imran",
+    "payslips": [
+      "imran/imran-2026-07.jpg",
+      "imran/imran-2026-08.jpg",
+      "imran/imran-2026-09.jpg",
+      "imran/imran-2026-10.jpg"
+    ],
+    "passbook": [
+      "imran/imran-book.jpg"
+    ],
+    "readings": "imran/readings.json"
+  },
+  {
+    "id": "lakshmi",
+    "payslips": [
+      "lakshmi/lakshmi-2026-08.jpg",
+      "lakshmi/lakshmi-2026-09.jpg",
+      "lakshmi/lakshmi-2026-10.jpg"
+    ],
+    "passbook": [
+      "lakshmi/lakshmi-book.jpg"
+    ],
+    "readings": "lakshmi/readings.json"
+  }
+]
