@@ -4,10 +4,13 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 from itertools import combinations, groupby
+from math import isclose
+from typing import get_args
 
 from app import months, names
 from app.schemas import (
     Answers,
+    Box,
     CheckRequest,
     CheckResult,
     Credit,
@@ -17,6 +20,7 @@ from app.schemas import (
     PassbookRow,
     Payslip,
     Question,
+    QuestionCode,
     Read,
     Target,
     Totals,
@@ -27,7 +31,7 @@ from app.schemas import (
 __all__ = ["check"]
 
 _TOLERANCE = 2
-_QUESTION_ORDER = ("confirm_value", "vpf_inside", "same_employer", "passbook_date", "look_for_row")
+_QUESTION_ORDER = get_args(QuestionCode)
 
 
 def _clear[T](reading: Read[T]) -> T | None:
@@ -47,38 +51,75 @@ def _confirm(result: CheckResult, paper: Payslip | Passbook, field: str, row: in
 # Rule 1. Keep the original row numbers even when the credits are out of order.
 def _wage_month(row: PassbookRow) -> Month | None:
     wage, due = row.wage_month.value, row.due_month.value
+    if due is None and months.DUE_LABEL.search(row.due_month.raw or ""):
+        return None
     if not (row.wage_month.clear or row.due_month.clear):
         return None
+    credited = row.credited_on.value
     if due is not None:
         if not months.valid(due):
             return None
         previous = months.shift(due, -1)
         if wage is not None and wage != previous:
             return None
-        credited = _clear(row.credited_on)
         if wage is None and credited and credited < date.fromisoformat(due + "-01"):
             return None
         wage = previous
-    return wage if months.valid(wage) else None
+    if not months.valid(wage) or (credited and credited < date.fromisoformat(wage + "-01")):
+        return None
+    return wage
+
+
+def _same_line(a: Box, b: Box) -> bool:
+    if a.page != b.page:
+        return False
+    overlap = min(a.y2, b.y2) - max(a.y1, b.y1)
+    half = min(a.y2 - a.y1, b.y2 - b.y1) / 2
+    return overlap > half and not isclose(overlap, half, rel_tol=0, abs_tol=1e-15)
+
+
+def _repeated(rows: list[PassbookRow]) -> bool:
+    seen = set()
+    boxes = []
+    for row in rows:
+        if row.kind != "contribution":
+            continue
+        if row.box:
+            if any(_same_line(row.box, box) for box in boxes):
+                return True
+            boxes.append(row.box)
+        month = _wage_month(row)
+        if month and row.employee_share.value is not None:
+            entry = (month, row.employee_share.value, row.credited_on.value)
+            if entry in seen:
+                return True
+            seen.add(entry)
+    return False
 
 
 @dataclass
 class _Deposits:
+    edges: tuple[Month, Month] | None
     rows: dict[Month, list[int]] = field(default_factory=dict)
     doubtful: set[Month] = field(default_factory=set)
     total: int = 0
     latest: date | None = None
 
     def neighbours(self, month: Month) -> tuple[int | None, int | None]:
-        before = max((m for m in self.rows if m < month), default=None)
-        after = min((m for m in self.rows if m > month), default=None)
+        eligible = [m for m in self.rows if not self.edges or self.edges[0] <= m <= self.edges[1]]
+        before = max((m for m in eligible if m < month), default=None)
+        after = min((m for m in eligible if m > month), default=None)
         return self.rows[before][-1] if before else None, self.rows[after][0] if after else None
 
 
 def _deposits(request: CheckRequest, result: CheckResult) -> _Deposits:
     book = request.passbook
     wanted = {p.wage_month.value for p in request.payslips}
-    deposits = _Deposits()
+    deposits = _Deposits(months.year_edges(_clear(book.financial_year)))
+    if _repeated(book.rows):
+        result.reasons.append("rows_do_not_add_up")
+    if any(r.kind == "other" and (r.employee_share.value or 0) > 0 for r in book.rows):
+        result.reasons.append("row_not_read")
     for index, row in enumerate(book.rows):
         if row.kind != "contribution":
             continue
@@ -114,17 +155,26 @@ class _Identity:
     member_id: str | None
     uan: str | None
 
+    def different_person(self, other: "_Identity") -> bool:
+        if self.uan and other.uan:
+            return self.uan != other.uan
+        return bool(self.employee and other.employee and not names.same_person(self.employee, other.employee))
+
+    def different_company(self, other: "_Identity") -> bool:
+        return bool(self.employer and other.employer and not names.same_company(self.employer, other.employer))
+
 
 def _check_identity(request: CheckRequest, result: CheckResult) -> None:
     book = request.passbook
-    papers = [
+    slips = [
         _Identity(_clear(p.employee_name), _clear(p.employer_name), _clear(p.member_id), _clear(p.uan))
         for p in request.payslips
     ]
-    result.passbook_employer = _clear(book.establishment_name)
-    papers.append(
-        _Identity(_clear(book.member_name), result.passbook_employer, _clear(book.member_id), _clear(book.uan))
+    account = _Identity(
+        _clear(book.member_name), _clear(book.establishment_name), _clear(book.member_id), _clear(book.uan)
     )
+    result.passbook_employer = account.employer
+    papers = [*slips, account]
     uan = next((p.uan for p in papers if p.uan), "")
     result.who = Who(
         employee=next((p.employee for p in papers if p.employee), None),
@@ -133,20 +183,15 @@ def _check_identity(request: CheckRequest, result: CheckResult) -> None:
         uan_last4=uan[-4:] or None,
     )
 
-    different_person = len({p.uan for p in papers if p.uan}) > 1
-    different_company = False
-    for a, b in combinations(papers, 2):
-        same_uan = a.uan and a.uan == b.uan
-        if not same_uan and a.employee and b.employee and not names.same_person(a.employee, b.employee):
-            different_person = True
-        if not (a.member_id and b.member_id) and a.employer and b.employer:
-            if not names.same_company(a.employer, b.employer):
-                different_company = True
-    if different_person:
+    if any(a.different_person(b) for a, b in combinations(papers, 2)):
         result.reasons.append("different_person")
-    if len({p.member_id for p in papers if p.member_id}) > 1:
+    elif len({p.member_id for p in slips if p.member_id}) > 1 or any(
+        a.different_company(b) for a, b in combinations(slips, 2)
+    ):
+        result.reasons.append("two_jobs")
+    elif len({p.member_id for p in papers if p.member_id}) > 1:
         result.reasons.append("different_account")
-    elif different_company:
+    elif any(not (p.member_id and account.member_id) and p.different_company(account) for p in slips):
         if request.answers.same_employer is False:
             result.reasons.append("different_employer")
         elif request.answers.same_employer is None:
@@ -157,12 +202,12 @@ def _check_identity(request: CheckRequest, result: CheckResult) -> None:
 def _check_total(request: CheckRequest, deposits: _Deposits, result: CheckResult) -> None:
     total = _clear(request.passbook.total_employee_share)
     if total is None:
-        if "line" in request.answers.looked.values():
+        if "line" in request.answers.looked.values() and "row_not_read" not in result.reasons:
             result.reasons.append("row_not_read")
         return
     if deposits.doubtful or not deposits.rows or "month_label_unclear" in result.reasons:
         return
-    if deposits.total != total:
+    if deposits.total != total and "rows_do_not_add_up" not in result.reasons:
         result.reasons.append("rows_do_not_add_up")
 
 
@@ -174,7 +219,7 @@ def _cut(slip: Payslip, arrived: int, answers: Answers, result: CheckResult) -> 
         _confirm(result, slip, "wage_month")
     if pf is None:
         _confirm(result, slip, "pf_cut")
-    if slip.vpf_cut.value is not None and not slip.vpf_cut.clear:
+    if (slip.vpf_cut.value is not None or slip.vpf_cut.raw) and not slip.vpf_cut.clear:
         _confirm(result, slip, "vpf_cut")
         return None
     if pf is None or not months.valid(wage):
@@ -204,6 +249,11 @@ def _read_slip(slip: Payslip, request: CheckRequest, deposits: _Deposits, result
             if amount is not None:
                 item.credits.append(Credit(row=index, amount=amount, credited_on=_clear(row.credited_on)))
                 item.arrived += amount
+        if item.arrived:
+            if any(c.credited_on and c.credited_on > item.show_by for c in item.credits):
+                item.late = True
+            elif all(c.credited_on for c in item.credits):
+                item.late = False
     item.cut = _cut(slip, item.arrived, request.answers, result)
     return item
 
@@ -218,17 +268,58 @@ def _check_slips(request: CheckRequest, deposits: _Deposits, result: CheckResult
         items = [_read_slip(p, request, deposits, result) for p in slips]
         cuts = {item.cut for item in items}
         if len(cuts) == 1 and None not in cuts:
-            _assess(items[0], request, deposits, result)
+            _assess(items[0], slips[0], request, deposits, result)
             result.months.append(items[0])
             continue
-        if len(cuts - {None}) > 1:
-            for slip in slips[1:]:
-                _confirm(result, slip, "wage_month")
+        if None not in cuts:
+            for slip, item in zip(slips[1:], items[1:], strict=True):
+                if item.cut != items[0].cut and not slip.wage_month.confirmed:
+                    _confirm(result, slip, "wage_month")
         result.months.extend(items)
 
 
 # Rules 3 to 6. Only a covered month with both date and row evidence can have a gap.
-def _assess(item: MonthResult, request: CheckRequest, deposits: _Deposits, result: CheckResult) -> None:
+def _confirm_short(item: MonthResult, slip: Payslip, book: Passbook, result: CheckResult) -> bool:
+    if not slip.pf_cut.confirmed:
+        _confirm(result, slip, "pf_cut")
+        return False
+    if item.cut != slip.pf_cut.value and not slip.vpf_cut.confirmed:
+        _confirm(result, slip, "vpf_cut")
+        return False
+    if not book.total_employee_share.clear:
+        for credit in item.credits:
+            if not book.rows[credit.row].employee_share.confirmed:
+                _confirm(result, book, "employee_share", credit.row)
+                return False
+    return True
+
+
+def _ask_once(result: CheckResult, code: QuestionCode) -> None:
+    question = Question(code=code)
+    if question not in result.questions:
+        result.questions.append(question)
+
+
+def _rows_checked(item: MonthResult, slip: Payslip, request: CheckRequest, result: CheckResult) -> bool:
+    book = request.passbook
+    needs_pages = not book.total_employee_share.clear and (item.row_before is None or item.row_after is None)
+    if needs_pages and request.answers.all_pages is False:
+        result.reasons.append("pages_missing")
+        return False
+    if item.arrived and not _confirm_short(item, slip, book, result):
+        return False
+    if book.total_employee_share.clear:
+        return True
+    if needs_pages and request.answers.all_pages is None:
+        _ask_once(result, "all_pages")
+        return False
+    if request.answers.looked.get(item.month) != "no_line":
+        result.questions.append(Question(code="look_for_row", month=item.month))
+        return False
+    return True
+
+
+def _assess(item: MonthResult, slip: Payslip, request: CheckRequest, deposits: _Deposits, result: CheckResult) -> None:
     if item.cut is None or item.month is None or item.show_by is None:
         return
     if item.cut == 0:
@@ -239,29 +330,29 @@ def _assess(item: MonthResult, request: CheckRequest, deposits: _Deposits, resul
         return
     difference = item.cut - item.arrived
     if abs(difference) <= _TOLERANCE:
-        late = any(c.credited_on and c.credited_on > item.show_by for c in item.credits)
-        item.state = "arrived_late" if late else "arrived"
+        item.state = "arrived_late" if item.late else "arrived"
         return
     if difference < 0:
         item.state = "excess"
         return
 
     between = item.row_before is not None and item.row_after is not None
-    if not between and not months.covers(_clear(request.passbook.financial_year), item.month):
+    edges = deposits.edges
+    if not between and not (edges and edges[0] < item.month < edges[1]):
         item.state = "not_covered"
         return
     if result.as_of and result.as_of <= item.show_by:
         item.state = "waiting"
         return
     if not result.as_of and (not deposits.latest or deposits.latest <= item.show_by):
-        if Question(code="passbook_date") not in result.questions:
-            result.questions.append(Question(code="passbook_date"))
+        if request.answers.date_unknown:
+            result.reasons.append("date_unknown")
+        else:
+            _ask_once(result, "passbook_date")
         return
-    if request.passbook.total_employee_share.clear:
-        if deposits.doubtful:
-            return
-    elif request.answers.looked.get(item.month) != "no_line":
-        result.questions.append(Question(code="look_for_row", month=item.month))
+    if request.passbook.total_employee_share.clear and deposits.doubtful:
+        return
+    if not _rows_checked(item, slip, request, result):
         return
     if any(q.code == "same_employer" for q in result.questions):
         return
@@ -313,16 +404,22 @@ def _totals(items: list[MonthResult]) -> Totals:
 
 def check(request: CheckRequest) -> CheckResult:
     """Check the papers using only their contents and the person's answers."""
+    if request.answers.passbook_id is not None and request.answers.passbook_id != request.passbook.id:
+        request = request.model_copy(update={"answers": Answers(vpf_inside=request.answers.vpf_inside)})
     result = CheckResult(verdict="cannot_tell", lang=request.lang)
     deposits = _deposits(request, result)
     _check_identity(request, result)
     _check_total(request, deposits, result)
     if request.passbook.printed_on.clear:
         result.as_of, result.as_of_source = request.passbook.printed_on.value, "passbook"
-    elif request.answers.passbook_date:
+    elif request.answers.passbook_date and not request.answers.date_unknown:
         result.as_of, result.as_of_source = request.answers.passbook_date, "user"
 
     _check_slips(request, deposits, result)
+    if result.reasons:
+        for item in result.months:
+            if item.state in {"missing", "short"}:
+                item.state, item.proof, item.gap = "unsure", None, 0
     result.verdict = _verdict(result)
     result.totals = _totals(result.months)
     result.questions.sort(key=lambda q: _QUESTION_ORDER.index(q.code))

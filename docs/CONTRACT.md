@@ -36,36 +36,41 @@ We never ask Document AI for net pay, bank details, address or Aadhaar.
 
 `app/engine.py` has one public function: `check(request: CheckRequest) -> CheckResult`. It is pure. It calls no model, no network and no clock.
 
-**1. Which wage month is a row for?** Only rows of kind `contribution` count.
+**1. Which wage month is a row for?** Only rows of kind `contribution` count. The reader accepts "Cont.", "Contribution" and "Contributions".
 - Use the printed wage month when it is clear.
-- A due month is one month after the wage month. "Due-Month 092025" is for wages of August 2025.
-- If both are printed they must agree. If they do not, or neither is clear, the reason is `month_label_unclear`.
-- If only a due month is printed and the credit date is before that month begins, the reason is `month_label_unclear`.
+- A due month is one month after the wage month. "Due-Month 092026", "Due Month 09/2026" and "Due-Month 09-2026" are all for wages of August 2026. The same numeric formats work for a printed wage month.
+- If both are printed they must agree. If they disagree, neither is clear, or the particulars mention a due month that cannot be read, the reason is `month_label_unclear`.
+- A credit before the first day of the wage month also gives `month_label_unclear`. If only a due month is printed, the credit must be on or after the first day of that due month.
 
 **2. Do the papers belong together?**
-- Both UANs clear and different, or both names clear and plainly different: reason `different_person`.
-- Both member IDs clear and different: reason `different_account`. The person cannot override this. The same company can give one worker two member IDs.
-- Member IDs not both clear, and company names plainly different: ask `same_employer`. If the answer is no, the reason is `different_employer`.
+- Compare people first across all papers. Different clear UANs or plainly different clear names give `different_person`. Equal clear UANs settle the name for that pair.
+- Compare the payslips with each other. Different clear member IDs or plainly different clear company names give `two_jobs`. No answer can join two jobs.
+- Compare the one job with the passbook. Different clear member IDs give `different_account`. The same company can give one worker two member IDs.
+- Ask `same_employer` only when comparing a payslip with the passbook, their member IDs are not both clear and their clear company names plainly differ. A no gives `different_employer`.
 - Ignore case, punctuation, spacing and words such as Pvt, Ltd, Private, Limited, M/s when comparing names. Allow initials and a different word order. Usual spellings of one name count as the same: Savitha and Savita, Lakshmi and Laxmi. Kavitha and Savitha do not.
-- If both UANs are clear and equal, the names are not compared.
 
 **3. Were all rows read?**
-- If the printed yearly total of employee contributions is clear, the contribution rows must add up to it. If they do not, the reason is `rows_do_not_add_up`. If they do, the rows are proved complete.
-- If no total is printed, nothing can be called missing or short until the person has looked. Ask `look_for_row` for that month. The browser shows the passbook around the place, and the person answers `no_line` or `line`. The answer `line` gives the reason `row_not_read`.
+- Two contribution rows count as a repeated reading if their boxes on the same page overlap vertically by more than half the smaller height, or if their wage month, employee amount and credit date match. Treat two absent dates alike for this check. Stop with `rows_do_not_add_up` even if the total matches. Separate instalments on different dates are added.
+- Yearly totals and closing balances have kind `total`. Only the employee share on "Total Contributions for the year" can supply the yearly total. Compare it with the separate total field. Use the line if the field is absent. If they disagree, keep the reading that disagrees with the sum of the contributions.
+- A clear yearly total must match the clear contribution amounts exactly, without the ₹2 tolerance. A mismatch gives `rows_do_not_add_up`. Resolve doubtful amounts before trusting the sum.
+- A row still marked `other` with a positive employee share gives `row_not_read`, even if the total matches.
+- Without a clear total, before calling a covered month missing or short, ask `all_pages` once if the month is outside a pair of deposits. A no gives `pages_missing`. A yes lets the check continue. A month between deposits skips this question.
+- Without a clear total, ask `look_for_row` for each such month, including months between deposits. Show the nearby rows. Ask about another line if some money arrived. The answer `line` gives `row_not_read`. Only `no_line` lets the check continue.
 
-**4. Does the passbook cover the month?** A month is covered when either is true:
-- there are contributions for an earlier and for a later wage month (`between_deposits`), or
-- the printed financial year covers it. A passbook for 2026-2027 covers wages of April 2026 to February 2027. March sits on the edge, so it is covered only by `between_deposits`.
+**4. Does the passbook cover the month?** Check the printed financial year first when assessing a possible gap.
+- For 2026-2027, only wages from March 2026 through March 2027 are in range. April 2026 through February 2027 are covered. Each March needs a deposit on both sides.
+- Only wage months inside the range can supply `row_before` and `row_after`. They are the original row indices of the nearest earlier and later wage months. Both are needed for `between_deposits`. A late credit for an older year cannot extend the range.
+- Without a clear financial year, use all contribution rows and require `between_deposits`.
 
 Otherwise the state is `not_covered`.
 
-**5. As-of date.** The printed date if it is clear, otherwise the date the person gave. Never guess it from the last deposit. If neither exists but some deposit was credited after the show-by date, that is enough for that month. Otherwise ask `passbook_date`.
+**5. As-of date.** Use the clear printed date first, then the date the person downloaded the passbook from EPFO. Never guess it from the last deposit. Without a date, a clear credit after the show-by date is enough for that month. Otherwise ask `passbook_date` once. If the date is needed and `answers.date_unknown` is true, stop with `date_unknown`.
 
 **6. State of each payslip month**
 
 | State | When |
 |---|---|
-| `unclear` | The month or the amount on the payslip is doubtful. Ask `confirm_value` |
+| `unclear` | The month or amount is doubtful, voluntary PF needs an answer, or the payslips disagree under rule 9 |
 | `no_cut` | The payslip shows no PF cut |
 | `arrived` | Arrived matches the cut |
 | `arrived_late` | Arrived matches the cut, but the last credit came after the show-by date |
@@ -73,22 +78,24 @@ Otherwise the state is `not_covered`.
 | `not_covered` | Nothing or too little arrived, and the passbook does not cover the month |
 | `waiting` | Nothing or too little arrived, and the as-of date is on or before the show-by date |
 | `unsure` | Nothing or too little arrived, and rule 3 or 5 still has an open question |
-| `short` | Something arrived, less than the cut, and rules 3 to 5 are satisfied |
+| `short` | Something arrived, more than ₹2 below the cut, and rules 3 to 5 and the confirmations in rule 8 are satisfied |
 | `missing` | Nothing arrived, and rules 3 to 5 are satisfied |
 
-`proof` says why we are allowed to say so: `between_deposits`, else `printed_date`, else `your_date`.
+`proof` gives the evidence for a gap. Use `between_deposits` first, then `your_date` for a download date supplied by the person, otherwise `printed_date` for a printed date or later credit.
 
-**7. Voluntary PF.** If a payslip shows voluntary PF, the cut is either PF alone or PF plus voluntary PF. If PF plus voluntary PF matches what arrived, use it. Otherwise ask `vpf_inside`. Never assume the smaller amount, because that could hide a real shortfall.
+`MonthResult.late` is independent of the amount and state. It is true if any clear credit date is after the show-by date, false if every date is clear and in time, and null if nothing arrived or dates are unreadable with no known late credit. The `came_late` answer names all late months, including short ones. If none is known late but a deposit date is unclear, say so. The totals still count states.
 
-**8. A doubtful amount or month on a contribution row** that matters to a payslip month is asked with `confirm_value`.
+**7. Voluntary PF.** A nonempty `vpf_cut.raw` with a null value needs `confirm_value`. If the payslip shows voluntary PF, the cut is either PF alone or PF plus voluntary PF. If PF plus voluntary PF matches what arrived, use it. Otherwise ask `vpf_inside`.
 
-**9. Two payslips for one month.** The same amount: count it once. Different amounts: both are `unclear`, and `confirm_value` is asked for the month of the second one.
+**8. Confirming values.** Ask `confirm_value` for a doubtful payslip amount or month and for doubtful contribution readings that matter to the check. Before calling a month short, require the person's confirmation of the PF cut and any voluntary amount added to it, even for clear readings. Unless a clear yearly total adds up, also confirm each deposit for that month in row order. Ask for one value at a time and check again after each answer.
+
+**9. Two payslips for one month.** Count the same amount once. For different amounts ask `confirm_value` for the month on the second slip. If the person confirms the same month, leave both `unclear`, explain once why the month was left out and give the rest of the result. Do not ask again.
 
 **10. Verdict**, the first that applies:
 
 | Verdict | When |
 |---|---|
-| `cannot_tell` | There is any reason from rules 1 to 3, or the passbook has no contributions (`passbook_empty`), or every month with a cut is `not_covered` (`wrong_year`) |
+| `cannot_tell` | There is any reason from rules 1 to 5, or the passbook has no contributions (`passbook_empty`), or every month with a cut is `not_covered` (`wrong_year`) |
 | `needs_answer` | There is any question |
 | `missing` | At least one month is `missing` |
 | `short` | At least one month is `short` |
@@ -99,7 +106,7 @@ Otherwise the state is `not_covered`.
 
 **11. Totals.** `gap` is the sum of the cut for each `missing` month and the difference for each `short` month. Nothing else is added or taken away. `months_checked` counts `arrived`, `arrived_late`, `short` and `missing`.
 
-**12. Order.** Months are sorted oldest first. Questions are in the order they should be asked: `confirm_value`, `vpf_inside`, `same_employer`, `passbook_date`, `look_for_row`.
+**12. Order.** Sort months oldest first. Ask in this order — `confirm_value`, `vpf_inside`, `same_employer`, `passbook_date`, `all_pages`, `look_for_row`. Every question has spoken words. Ask the person to type an unreadable amount or deposit, choose an unreadable month, or confirm a doubtful zero cut.
 
 **13. Gaps without a payslip.** Wage months between the first and last contribution that have no row and no payslip are listed in `gaps_without_payslip`. They are not part of the verdict.
 
@@ -107,12 +114,15 @@ We say nothing about the employer's own share. The rules for it have too many ex
 
 ## How questions are answered
 
+Set `answers.passbook_id` to the current passbook's `id` when answering. Clear old passbook answers when replacing it. If the ID is set and differs, the check ignores `passbook_date`, `date_unknown`, `same_employer`, `all_pages` and `looked`. An omitted ID keeps the old behaviour. Voluntary PF answers stay with each payslip.
+
 | Question | The browser does this, then calls `/api/check` again |
 |---|---|
 | `confirm_value` | Sets `value` and `confirmed: true` at `target` in its own copy of the paper |
 | `vpf_inside` | Sets `answers.vpf_inside[payslip_id]` |
 | `same_employer` | Sets `answers.same_employer` |
-| `passbook_date` | Sets `answers.passbook_date` |
+| `passbook_date` | Sets `answers.passbook_date` to the EPFO download date or sets `answers.date_unknown` to true (default false). While true, this flag overrides any previous answer about the date |
+| `all_pages` | Sets `answers.all_pages` to true or false (default null) |
 | `look_for_row` | Sets `answers.looked[month]` |
 
 ## Routes

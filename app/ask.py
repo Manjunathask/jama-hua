@@ -1,7 +1,7 @@
 """Classify the request with Prism. Answer it from the checked facts."""
 
 from app.schemas import CheckResult, Intent, Lang
-from app.words import Sentence, lines_for, month_list, say, spans_years
+from app.words import Sentence, late_line, lines_for, month_list, say, spans_years
 
 UNSURE_BELOW = 0.60
 
@@ -30,7 +30,6 @@ OPTIONS: dict[Intent, str] = {
 _DETAIL_KEYS = {
     "which_months": {"missing", "short"},
     "how_much": {"missing_amount_one", "missing_amount_many", "short"},
-    "came_late": {"late_one", "late_many"},
 }
 
 
@@ -39,15 +38,22 @@ def answer(intent: Intent, result: CheckResult, lang: Lang) -> tuple[list[Senten
         return [(key, say(lang, key, **values))], key == "answer_write_letter"
 
     unclear = result.verdict in {"cannot_tell", "needs_answer"}
-    if intent == "repeat" or intent in _DETAIL_KEYS:
+    if intent in {"repeat", "came_late"} or intent in _DETAIL_KEYS:
         lines = lines_for(result.model_copy(update={"lang": lang}))
+        if intent == "came_late" and result.verdict != "cannot_tell":
+            late = {m.month: m for m in result.months if m.month and m.late}
+            if late:
+                return [late_line(lang, list(late.values()), spans_years(result.months))], False
+            if any(m.arrived and m.late is None for m in result.months):
+                return reply("answer_dates_unknown")
         if intent == "repeat" or unclear:
             return (lines, False) if lines else reply("answer_do_not_know")
-        selected = [line for line in lines if line[0] in _DETAIL_KEYS[intent]]
-        if selected:
-            return selected, False
-        if intent in {"which_months", "how_much"} and result.verdict in {"missing", "short"}:
-            return reply("answer_do_not_know")
+        if intent in _DETAIL_KEYS:
+            selected = [line for line in lines if line[0] in _DETAIL_KEYS[intent]]
+            if selected:
+                return selected, False
+            if result.verdict in {"missing", "short"}:
+                return reply("answer_do_not_know")
         if result.verdict == "nothing_to_check" or (
             result.verdict in {"waiting", "partly_checked"} and not result.totals.months_checked
         ):

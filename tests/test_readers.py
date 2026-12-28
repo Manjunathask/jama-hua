@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pytest
 
+from app.engine import check
 from app.readers import instructions_for, schema_for, to_passbook, to_payslip
 from app.schemas import Box, Passbook, Payslip, Read
+from tests.build import ask
 
 
 def _load(name: str) -> dict:
@@ -61,7 +63,7 @@ def test_book() -> None:
     assert book.printed_on.value == date(2027, 5, 2)
     assert book.financial_year.value == "2026-2027"
     assert book.total_employee_share.value == 3600
-    assert [r.kind for r in book.rows] == ["opening", "contribution", "contribution", "interest", "other"]
+    assert [r.kind for r in book.rows] == ["opening", "contribution", "contribution", "interest", "total"]
     row = book.rows[1]
     assert row.wage_month.value == "2026-08"
     assert row.due_month.value == "2026-09"
@@ -82,7 +84,7 @@ def test_two_pictures() -> None:
         "contribution",
         "transfer",
         "interest",
-        "other",
+        "total",
     ]
     assert [r.box.page for r in book.rows] == [1, 1, 1, 2, 2, 2, 2]
     assert book.rows[3].employee_share.box.page == 2
@@ -114,7 +116,7 @@ def test_messy_book() -> None:
     assert second.employee_share.confidence == 0
 
 
-@pytest.mark.parametrize("label", ["2026-08", "Aug-2026", "AUG 2026", "August-26", "08/2026", "082026"])
+@pytest.mark.parametrize("label", ["2026-08", "Aug-2026", "AUG 2026", "August-26", "08/2026", "08-2026", "082026"])
 def test_month(label: str) -> None:
     read = to_payslip(_reading("wage_month", label), "slip").wage_month
     assert read == Read[str](value="2026-08", raw=label, confidence=0.95)
@@ -198,7 +200,10 @@ def test_account_numbers() -> None:
         ("Adjustment", "DR", "withdrawal"),
         ("Transfer out", "DR", "transfer"),
         ("VDR", None, "transfer"),
-        ("Total Contributions for the year", "CR", "other"),
+        ("Total Contributions for the year", "CR", "total"),
+        ("Closing Balance", None, "total"),
+        ("Contribution For Due-Month 09-2025", "CR", "contribution"),
+        ("Contributions For Due-Month 09-2025", "CR", "contribution"),
         ("Correction", "CR", "other"),
     ],
 )
@@ -261,3 +266,32 @@ def test_due_month_in_particulars(label: str, expected: str | None) -> None:
     raw = {"result": {"rows": [{"particulars": f"Cont. For {label}"}]}}
     row = to_passbook(raw, "book", 1).rows[0]
     assert row.due_month.value == expected
+
+
+@pytest.mark.parametrize(("field", "line"), [(3600, 3800), (3800, 3600), (None, 3800)])
+def test_a_second_reading_cannot_hide_a_wrong_total(field: int | None, line: int) -> None:
+    raw = _load("passbook")
+    raw["result"]["total_employee_share"] = field
+    raw["result"]["rows"][-1]["employee_share"] = line
+    book = to_passbook(raw, "book", 1)
+    assert book.total_employee_share.value == 3800
+    paper = to_payslip(_load("payslip"), "slip")
+    assert check(ask([paper], book)).reasons == ["rows_do_not_add_up"]
+
+
+def test_a_closing_balance_is_not_a_contribution_total() -> None:
+    raw = _load("passbook")
+    raw["result"]["total_employee_share"] = None
+    raw["result"]["rows"][-1]["particulars"] = "Closing Balance"
+    book = to_passbook(raw, "book", 1)
+    assert book.rows[-1].kind == "total"
+    assert book.total_employee_share.value is None
+
+
+def test_an_unreadable_due_month_cannot_be_ignored_even_with_a_wage_month() -> None:
+    raw = _load("passbook")
+    raw["result"]["rows"][1]["particulars"] = "Cont. For Due-Month 0?-2026"
+    book = to_passbook(raw, "book", 1)
+    assert book.rows[1].wage_month.clear
+    paper = to_payslip(_load("payslip"), "slip")
+    assert check(ask([paper], book)).reasons == ["month_label_unclear"]
