@@ -31,7 +31,7 @@ The PF checker keeps its own contract in `docs/pf/CONTRACT.md`.
   ready,        // comes_in and own_costs are known
   ask,          // what to ask next, most useful first
   left,         // comes_in - own_costs - sent_home - emi - already_saving, null until ready
-  not_told,     // the monthly amounts that are still null
+  not_told,     // amounts that are still null and count as 0 for now, so the page must say so
   essentials,   // own_costs + sent_home + emi
   safety: { months, why, target, have, short, done, runway, months_to_go },
   free,         // savings and deposits above the safety target, 0 or more
@@ -39,6 +39,7 @@ The PF checker keeps its own contract in `docs/pf/CONTRACT.md`.
   bank_limit: { limit, over } | null,
   path: [{ id, state, data }],   // in order: gap, cushion, card, safety, free
   next,                          // id of the first path step that is not done
+  sure,                          // false if a step before it is still unknown
   also: [{ id, urgent, data }],  // reminders that do not wait for the path: cover, life, late_return, pf
 }
 ```
@@ -58,7 +59,9 @@ Path steps and when each is **not** done:
 | `safety` | `safety.short > 0` | the safety object |
 | `free` | `free > 0` | `amount` |
 
-States: `done`, `next` (the first one not done), `later`, `unknown` (the amounts it needs are missing). If everything is done, `next` is `null`.
+States: `done`, `next` (the first one not done), `later`, `unknown` (the amounts it needs are missing, so the page asks for them right there). If everything is done, `next` is `null`.
+
+`afford({ price, monthly }, me, plan, today)` answers "can I buy this?". It never touches safety money: `yes`, `wait` or `short` (with `months` and `when`), `card` (dues come first), `none`, `monthly_yes`, `monthly_no`, `unknown`.
 
 Reminders: `cover` when it is `none`, `employer` or unknown (urgent when `none`, or when income is `uncertain` and cover is `employer`). `life` when `depends` is `yes`. `late_return` until 31 December 2026 (urgent, with `days_left`). `pf` always.
 

@@ -1,0 +1,8 @@
+Someone asks a question about their own bank statement. Turn it into a search, as JSON. Do not answer it.
+
+op: total (how much), count (how many times), biggest (largest payment), list (show them), compare (this month against the one before).
+category: food_out (restaurants, Swiggy, Zomato), snacks (tea, coffee, bakery, chips), groceries, rent, home (money to family), travel (cab, metro, bus, fuel, trains, flights), bills (phone, power, internet), subscriptions (Netflix, Spotify), shopping, health, fun (films, games), fees (bank charges, penalties), cash (ATM), to_people, saving (SIP, FD, RD), loan (EMI), tax, salary, interest, refund, other_in, other, or any if they name no kind.
+words: a shop or person they name, exactly as said, otherwise empty. If they name a shop, category is any.
+direction: out for money spent or sent, in for money received.
+period: last_month, this_month, month (they name one, write it in "month" as YYYY-MM), last_days (write the number in "days"), or all. If they say nothing about time, use all.
+month is empty and days is 0 when not used.

@@ -130,6 +130,19 @@ class Sarvam:
         except (AttributeError, KeyError, TypeError, ValueError):
             raise SarvamProblem("upstream") from None
 
+    async def write_json(self, messages: list[dict[str, str]], shape: dict[str, Any]) -> str | None:
+        """What the language model fills into the given JSON shape."""
+        reply = await _call(
+            self.client.chat.completions,
+            model="sarvam-105b-conversations",
+            messages=messages,
+            response_format=shape,
+            temperature=0,
+            max_tokens=1200,
+            reasoning_effort="low",
+        )
+        return reply.choices[0].message.content if reply.choices else None
+
     async def translate(self, text: str, target_lang: Lang) -> str:
         translated = []
         for chunk in _chunks(text):
