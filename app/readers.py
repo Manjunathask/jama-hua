@@ -202,9 +202,9 @@ class _Fields:
         self.values = _dict(values)
         self.annotations = _dict(annotations)
 
-    def read(self, key: str, parse: Callable[[str], str | date | int | None] = str) -> Read:
+    def read(self, key: str, parse: Callable[[str], str | date | int | None] = _name) -> Read:
         raw = self.values.get(key)
-        if parse is str and not isinstance(raw, str):
+        if parse is _name and not isinstance(raw, str):
             return Read()
         if key in ("uan", "member_id") and (type(raw) is float or (type(raw) is int and raw < 0)):
             return Read()
@@ -224,8 +224,8 @@ def to_payslip(raw: dict, paper_id: str) -> Payslip:
     fields = _Fields(_dict(raw).get("result"), _dict(raw).get("annotations"))
     return Payslip(
         id=paper_id,
-        employee_name=fields.read("employee_name", _name),
-        employer_name=fields.read("employer_name", _name),
+        employee_name=fields.read("employee_name"),
+        employer_name=fields.read("employer_name"),
         uan=fields.read("uan", _uan),
         member_id=fields.read("member_id", _member_id),
         wage_month=fields.read("wage_month", _month),
@@ -286,8 +286,8 @@ def to_passbook(raw: dict, paper_id: str, pages: int) -> Passbook:
     return Passbook(
         id=paper_id,
         pages=pages if type(pages) is int and 1 <= pages <= MAX_PAGES else 1,
-        member_name=fields.read("member_name", _name),
-        establishment_name=fields.read("establishment_name", _name),
+        member_name=fields.read("member_name"),
+        establishment_name=fields.read("establishment_name"),
         uan=fields.read("uan", _uan),
         member_id=fields.read("member_id", _member_id),
         financial_year=fields.read("financial_year", _year),
