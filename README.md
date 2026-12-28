@@ -80,7 +80,7 @@ How mistakes are caught:
 | Rules for the page, the tax and the statement | 167 tests, among them 16 worked tax cases and eleven made-up people |
 | Server | 456 tests |
 
-Another model, GPT-6.3 Astra, reviewed the plan before the first line of code and the finished app after it. It found 20 problems. The worst: card dues were promised to end that never would, and a late tax return showed a refund where money was due. All of them led to a change and a test.
+Another model, GPT-6.3 Astra, reviewed the plan before the first line of code and the finished app after it. It found 20 problems. The worst: card dues were promised to end that never would, and a late tax return showed a refund where money was due. Every one led to a change. The sums, the reading of amounts and the server also got a test for it; what happens on the screens was checked by hand.
 
 Not tested yet: a statement from a real bank. The layouts follow real ones, but every bank is a little different. If yours is refused, the message shows which headings were found, and nothing of what is in it.
 
