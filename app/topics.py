@@ -8,15 +8,17 @@ DISTRESS_ABOVE = 0.60
 # Several options can stand for one kind: the part after the colon only keeps them apart.
 KINDS = {
     "next": "Asks what to do with their money now, or what to do first or next",
-    "page": "Asks about their own numbers: how much is left, how much to keep aside",
+    "page": "Asks what is left over at the end of their month, or how big their own safety money should be",
+    "afford": "Asks whether they can buy or afford a thing or a monthly cost, or how long to save for it",
     "tax": "Asks if they must pay income tax or file a return, or which tax regime is better",
-    "spending": "Asks how much they spent or received, or on what",
-    "idea": "Asks what a money word means, or how something works",
-    "pick": "Asks which fund, share, coin, policy, bank or app to choose, or whether to buy or sell one",
+    "spending": "Asks about their own past payments: how much, how often, where or to whom, or what came in",
+    "idea": "Asks what something means, how it works, how two things differ, or if it is safe or worth having",
+    "pick": "Wants a name or a tip: which fund, share, policy, bank or company, or if to buy or sell a certain one",
     "scheme:fast": "Asks about doubling money, quick profit, trading tips or betting",
     "scheme:loan": "Asks about taking an instant loan or a loan app",
     "hide": "Asks how to hide income or cheat on tax",
     "repeat": "Wants to hear it again",
+    "who": "Greets, thanks, or asks who or what you are",
     "other": "Says something that is not about money",
 }
 
@@ -38,6 +40,7 @@ CARDS = {
     "mixed_policies": "LIC, endowment or ULIP policy that also saves",
     "credit_card": "credit card, minimum due",
     "credit_score": "credit score, CIBIL",
+    "loans": "pay off a loan first or save, education loan, home loan",
     "regimes": "old and new tax regime",
     "filing": "filing an income tax return, ITR",
     "form16": "Form 16, TDS, tax cut from the salary",
@@ -67,13 +70,15 @@ def understand(odds: dict[str, dict[str, float]]) -> tuple[str, str | None, floa
         kind = option.partition(":")[0]
         kinds[kind] = kinds.get(kind, 0) + chance
     kind, sure = max(kinds.items(), key=lambda item: item[1])
+    if kind == "scheme" and odds["kind"]["scheme:loan"] > odds["kind"]["scheme:fast"]:
+        kind = "scheme_loan"
     card, chance = max(odds["card"].items(), key=lambda item: item[1])
-    subject = card if card != "none" and chance > 0.5 else None
-    # Asking for a pick is refused even when the model leans only slightly that way.
-    if kind != "pick" and kinds.get("pick", 0) > 0.35:
-        return "pick", subject, kinds["pick"]
+    subject = card if card != "none" and chance > 0.35 else None
+    # Someone who names a subject wants it explained, also when it sounds a little like "what should I do".
+    if subject and (sure < UNSURE_BELOW or kind == "other" or (kind in ("next", "page") and sure < 0.8)):
+        return "idea", subject, chance
     if sure < UNSURE_BELOW:
-        return ("idea", subject, chance) if subject else ("other", None, sure)
+        return "other", None, sure
     if kind == "idea" and not subject:
         return "other", None, sure
     return kind, subject, sure

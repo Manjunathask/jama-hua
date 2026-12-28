@@ -1,0 +1,124 @@
+// The page: what comes in and goes out, what there is, and what to do next.
+import { el, icon } from "../../js/dom.js";
+import { FACTS } from "../facts.js";
+import { button, inline, link, pen, question, reader, row, stuck } from "../parts.js";
+import { makePlan } from "../plan.js";
+import { line } from "../say.js";
+import { explain, remind, shown } from "../steps.js";
+import { book, giveBack, isExample, put, putMe, today } from "../store.js";
+import { dateName, months, number, pageDate, rupees, t } from "../words.js";
+
+const MONTHLY = ["comes_in", "own_costs", "sent_home", "emi", "already_saving"];
+const LYING = ["in_savings", "in_deposits", "invested", "card"];
+let written = {};
+
+export function page({ go, redraw }) {
+  const { me, name, later } = book();
+  const plan = makePlan(me, FACTS, today());
+
+  const write = (key) => (value) => { putMe({ [key]: value, ...(key === "own_costs" && { costs: null }) }); redraw(); };
+  let at = 0;
+  function sum(key, look = "") {
+    const isNew = written[key] !== me[key];
+    const node = row(t(`line.${key}`), me[key], {
+      look: `${look} ${isNew ? "write" : ""}`,
+      note: key === "own_costs" && me.costs?.length > 1 ? me.costs.map((cost) => cost.what).join(" + ") : null,
+      edit: () => {
+        document.querySelector(".note.editing")?.remove();
+        const note = question(key, write(key), { value: me[key], later: () => note.remove() });
+        note.classList.add("editing");
+        node.after(note);
+        note.querySelector("input")?.focus();
+      },
+    });
+    if (isNew) node.style.setProperty("--at", at++);
+    return node;
+  }
+  // Lines nobody has filled in stay away until their question comes up.
+  const known = (keys) => keys.filter((key) => me[key] != null && !(me[key] === 0 && key !== "in_savings")).map((key) => sum(key, key === "card" ? "red" : ""));
+
+  const ask = plan.ask.find((key) => !later.includes(key));
+  const note = ask && !isExample() && question(ask, write(ask), { later: () => { put({ later: [...later, ask] }); redraw(); } });
+
+  const spoken = [];
+  const speakable = (text, look) => {
+    const node = el("p", { class: look ?? null }, text.text);
+    spoken.push([text, node]);
+    return node;
+  };
+  const out = (me.own_costs ?? 0) + (me.sent_home ?? 0) + (me.emi ?? 0) + (me.already_saving ?? 0);
+  const left = line(plan.left > 0 ? "answer.left" : "answer.left_none", { left: rupees(plan.left), comes_in: rupees(me.comes_in), out: rupees(out) });
+  const top = el("dl", { class: "sums" }, known(MONTHLY), row(t("line.left"), plan.left, { look: "total" }));
+  spoken.push([left, top]);
+  const { runway } = plan.safety;
+  const lasts = runway == null ? null : speakable(howLong(runway), "pen says");
+
+  const steps = el("ol", { class: "steps" }, shown(plan.path, me).map((step) => {
+    if (step.state === "unknown") return unknown(step, write);
+    const { title, why, how, working } = explain(step, me, plan);
+    const open = step.state === "next";
+    const paragraph = (text, look) => (open ? speakable(text, look) : el("p", { class: look }, text.text));
+    const heading = paragraph(title, "title");
+    const body = [why.map((text) => paragraph(text)), working && el("p", { class: "pen working" }, working), open && how && more(how)];
+    return el("li", { class: step.state }, el("span", { class: "tick" }), open ? el("div", {}, heading, body) : el("details", {}, el("summary", {}, heading), body));
+  }));
+
+  const screen = el("section", { class: "page" },
+    isExample() && stuck(el("div", { class: "banner" }, el("span", {}, t("page.example")), button(t("page.example_close"), () => { giveBack(); written = {}; go("start"); }, "chip strong"))),
+    el("header", { class: "head" }, el("h1", {}, name ? t("page.title_name", { name }) : t("page.title")), pen(pageDate(today()), "date")),
+    top,
+    el("dl", { class: "sums" }, known(LYING)),
+    lasts,
+    el("div", { class: "title-row" }, el("h2", {}, t("page.next")), reader(() => spoken.map(([text]) => text), (i) => spoken.forEach(([, node], n) => node.classList.toggle("reading", n === i)))),
+    steps,
+    note,
+    sleeping(plan),
+    limit(plan),
+    el("h2", {}, t("page.dont_wait")),
+    el("ul", { class: "steps also" }, plan.also.toSorted((a, b) => b.urgent - a.urgent).map((item) => reminder(item, go))),
+    el("button", { type: "button", class: "option library", on: { click: () => go("words") } }, icon("book"), el("span", {}, el("b", {}, t("page.library")), el("small", {}, t("page.library_why")))),
+    el("p", { class: "quiet small foot" }, t("page.footer")),
+    link(t("nav.data"), () => go("data")));
+  written = { ...me };
+  return screen;
+}
+
+function howLong(runway) {
+  const whole = Math.floor(runway);
+  if (runway === 0) return line("page.runway_none");
+  return whole ? line("page.runway", { months: months(whole) }) : line("page.runway_short");
+}
+
+const more = (how) => el("details", { class: "how" }, el("summary", {}, t("page.how")), el("p", {}, how));
+
+function unknown(step, write) {
+  const key = ["cushion", "card"].includes(step.id) ? "card" : "in_savings";
+  if (step.id !== "card" && step.id !== "safety") return null;
+  const node = el("li", { class: "unknown" }, el("span", { class: "tick" }, "?"),
+    el("div", {}, el("p", { class: "title" }, t(key === "card" ? "step.unknown.card" : "step.unknown.savings")),
+      key === "card" && el("p", {}, t("step.unknown.why")),
+      link(t("step.unknown.tell"), (event) => { event.target.replaceWith(question(key, write(key))); })));
+  return node;
+}
+
+function sleeping({ sleeping: money }) {
+  if (!money) return null;
+  const { value: rate } = FACTS.price_rise;
+  return el("section", {},
+    el("h2", {}, t("sleep.title")),
+    el("p", {}, t("sleep.text", { amount: rupees(money.amount), savings_year: rupees(money.savings_year), deposit_year: rupees(money.deposit_year) })),
+    el("p", {}, t("sleep.prices", { rate, amount: rupees(money.amount), prices_year: rupees(money.prices_year) })),
+    el("p", { class: "quiet small" }, t("sleep.source", { savings_rate: FACTS.savings_rate.value, deposit_rate: FACTS.deposit_rate.value, date: dateName(FACTS.deposit_rate.as_of) })));
+}
+
+function limit({ bank_limit: over }) {
+  if (!over) return null;
+  return el("section", {}, el("h2", {}, t("bank_limit.title")), el("p", {}, t("bank_limit.text", { limit: rupees(over.limit), over: rupees(over.over) })));
+}
+
+function reminder(item, go) {
+  const { title, text, go: [where, label] } = remind(item);
+  const open = () => (where.startsWith("/") ? (location.href = where) : go(where));
+  return el("li", { class: item.urgent ? "urgent" : "" }, el("span", { class: "tick" }, item.urgent ? "!" : ""),
+    el("div", {}, el("p", { class: "title" }, title), el("p", {}, `${text.text} `, inline(t(label), open))));
+}

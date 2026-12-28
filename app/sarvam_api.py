@@ -79,6 +79,10 @@ class Sarvam:
         self.client = client or AsyncSarvamAI(api_subscription_key=api_key or "", timeout=25)
 
     async def start_reading(self, kind: PaperKind, pictures: list[bytes]) -> str:
+        return await self.extract(pictures, schema_for(kind), instructions_for(kind))
+
+    async def extract(self, pictures: list[bytes], schema: dict, instructions: str) -> str:
+        """Starts reading the pages and returns the job's number."""
         # Everything we need is printed in English on both papers, whatever language the answer is in.
         files = [(f"page-{i}.jpg", picture, "image/jpeg") for i, picture in enumerate(pictures, 1)]
         job = await _call(
@@ -89,8 +93,8 @@ class Sarvam:
             mode="basic",
             output_format="json",
             auto_orient=False,
-            schema=json.dumps(schema_for(kind)),
-            instructions=instructions_for(kind),
+            schema=json.dumps(schema),
+            instructions=instructions,
         )
         return job.job_id
 
@@ -104,6 +108,13 @@ class Sarvam:
         return result if isinstance(result, dict) else result.model_dump(exclude_unset=True)
 
     async def hear(self, audio: bytes, mime: str, lang: Lang, english: bool = False) -> str:
+        return (await self._transcribe(audio, mime, lang, english))[0]
+
+    async def hear_any(self, audio: bytes, mime: str) -> tuple[str, str | None]:
+        """The words in whatever language they were spoken, and which one it was."""
+        return await self._transcribe(audio, mime, "unknown")
+
+    async def _transcribe(self, audio: bytes, mime: str, lang: str, english: bool = False) -> tuple[str, str | None]:
         media = mime.partition(";")[0].strip().lower()
         suffix = media.partition("/")[2]
         if suffix in ("wave", "x-wav"):
@@ -120,7 +131,7 @@ class Sarvam:
         heard = (response.transcript or "").strip()
         if not heard:
             raise SarvamProblem("could_not_hear")
-        return heard
+        return heard, getattr(response, "language_code", None)
 
     async def decide(self, state: str, questions: dict[str, dict]) -> dict[str, dict[str, float]]:
         """How likely Prism finds each option of each question."""
@@ -143,6 +154,21 @@ class Sarvam:
         )
         return reply.choices[0].message.content if reply.choices else None
 
+    async def write(self, messages: list[dict[str, str]]) -> str:
+        """A short reply in plain words."""
+        reply = await _call(
+            self.client.chat.completions,
+            model="sarvam-105b-conversations",
+            messages=messages,
+            temperature=0.2,
+            max_tokens=700,
+            reasoning_effort="low",
+        )
+        text = (reply.choices[0].message.content or "").strip() if reply.choices else ""
+        if not text:
+            raise SarvamProblem("upstream")
+        return text
+
     async def translate(self, text: str, target_lang: Lang) -> str:
         translated = []
         for chunk in _chunks(text):
@@ -156,14 +182,14 @@ class Sarvam:
             translated.append(response.translated_text)
         return " ".join(translated)
 
-    async def speak(self, text: str, lang: Lang) -> bytes:
+    async def speak(self, text: str, lang: Lang, voice: str | None = None) -> bytes:
         response = await _call(
             self.client.text_to_speech.convert,
             text=text,
             language_code=lang,
             model="bulbul:v4-flash",
-            speaker=_VOICES[lang],
-            pace=0.9,
+            speaker=voice or _VOICES[lang],
+            pace=0.9 if voice is None else 1.0,
             output_audio_codec="mp3",
         )
         try:

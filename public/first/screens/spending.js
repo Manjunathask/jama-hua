@@ -1,0 +1,156 @@
+// Where the money goes. A bank statement is read here, on the phone, and never uploaded.
+import { el } from "../../js/dom.js";
+import { button, composer, link, pen, row, stuck, tell as announce } from "../parts.js";
+import { pagesOf, prepare } from "../pdf.js";
+import { overview } from "../query.js";
+import { MONEY_OUT, nameOf, normalise, sortRow } from "../sort.js";
+import { readStatement } from "../statement.js";
+import { book, isExample, put, putMe, today } from "../store.js";
+import { monthName, months, number, rupees, shortDate, t } from "../words.js";
+import { list } from "./ask.js";
+
+const SAMPLE = "/first/samples/statement.pdf";
+const TOP = 7;
+
+export function spending(app) {
+  prepare().catch(() => {});
+  return book().statement ? result(app) : intro(app);
+}
+
+function intro({ redraw, go }) {
+  const screen = el("section", { class: "page" });
+  const file = el("input", { type: "file", accept: "application/pdf,.pdf", class: "sr", id: "statement" });
+  const status = el("div", { role: "status" });
+  file.addEventListener("change", () => file.files[0] && open(file.files[0], false));
+
+  async function open(pdf, sample) {
+    try {
+      const pages = await pagesOf(pdf, {
+        password: askPassword,
+        reading: (n, all) => status.replaceChildren(el("p", { class: "pen" }, t("spend.reading", { n, all }))),
+      });
+      const read = readStatement(pages);
+      if (!read.ok) return fail(read.problem?.includes("layout") ? "layout" : "balance", read);
+      const { rows, opening, closing } = read;
+      put({ statement: { rows, opening, closing, sample } });
+      announce(t("spend.month"));
+      redraw();
+    } catch (error) {
+      fail(error.code === "not_text" ? "not_text" : error.code === "offline" ? "offline" : "file");
+    }
+  }
+
+  const askPassword = (again) => new Promise((done) => {
+    const input = el("input", { type: "password", autocomplete: "off", class: "text", "aria-label": t("spend.password") });
+    const form = el("form", { class: "note" },
+      el("p", { class: "ask" }, t(again ? "spend.password.wrong" : "spend.password")),
+      el("p", { class: "small" }, t("spend.password.help")), input, button(t("spend.password.open"), () => form.requestSubmit(), "chip strong"));
+    form.addEventListener("submit", (event) => { event.preventDefault(); if (input.value) done(input.value); });
+    status.replaceChildren(stuck(form));
+    input.focus();
+  });
+
+  function fail(why, read) {
+    status.replaceChildren(el("p", { class: "problem" }, t(why === "offline" ? "error.offline" : `spend.fail.${why}`)),
+      read?.details && el("p", { class: "quiet small" }, `${read.problem} · ${JSON.stringify(read.details)}`),
+      link(t("spend.by_hand"), () => go("tell")));
+    file.value = "";
+  }
+
+  screen.append(
+    el("h1", {}, t("spend.title")),
+    el("p", {}, t("spend.why")),
+    el("label", { class: "button main", for: "statement", tabindex: 0 }, t("spend.open")), file,
+    status,
+    link(t("spend.try"), async () => open(await (await fetch(SAMPLE)).blob(), true)),
+    el("h2", {}, t("spend.safe")),
+    el("ul", { class: "dots" }, [1, 2, 3].map((n) => el("li", {}, t(`spend.safe.${n}`)))),
+    el("details", { class: "how" }, el("summary", {}, t("spend.get")), el("p", {}, t("spend.get.how"))));
+  return screen;
+}
+
+function result({ go, redraw }) {
+  const { statement, learnt } = book();
+  const { rows } = statement;
+  const all = overview(rows, learnt, today());
+  const whole = all.months.filter((month) => month.whole);
+  const dates = rows.map((item) => item.date).sort();
+
+  return el("section", { class: "page" },
+    el("h1", {}, t("spend.title")),
+    statement.sample && el("p", { class: "quiet" }, t("spend.sample")),
+    el("p", { class: "quiet" }, t("spend.checked", { rows: rows.length, from: shortDate(dates[0]), to: shortDate(dates.at(-1)) })),
+    usual(all, whole),
+    where(rows, whole, learnt, redraw),
+    changes(all, whole),
+    fees(all, whole),
+    repeats(all),
+    el("div", { class: "space" }, use(all)),
+    el("h2", {}, t("spend.ask")),
+    el("div", { class: "chips" }, [1, 2, 3].map((n) => button(t(`spend.ask.${n}`), () => { sessionStorage.setItem("ask", t(`spend.ask.${n}`)); go("ask"); }, "chip"))),
+    link(t("spend.clear"), () => { put({ statement: null }); announce(t("spend.cleared")); redraw(); }));
+}
+
+const usual = ({ typical }) => typical && el("section", {}, el("h2", {}, t("spend.month")),
+  el("dl", { class: "sums tight" }, row(t("spend.comes"), typical.in), row(t("spend.goes"), typical.out), row(t("line.left"), typical.in - typical.out, { look: "total" })));
+
+/** One bar per category, for a usual month. Tapping it shows the payments, which can be sorted anew. */
+function where(rows, whole, learnt, redraw) {
+  const span = new Set(whole.map((month) => month.month));
+  const used = rows.filter((item) => item.out && (!span.size || span.has(item.date.slice(0, 7))));
+  const groups = Map.groupBy(used, (item) => sortRow(item, learnt));
+  const sums = [...groups].map(([category, items]) => ({ category, items, amount: Math.round(items.reduce((sum, item) => sum + item.out, 0) / Math.max(1, span.size)) }))
+    .sort((a, b) => b.amount - a.amount);
+  const most = sums[0]?.amount ?? 1;
+  const bars = sums.map(({ category, items, amount }) => el("details", { class: "bar" },
+    el("summary", {}, el("span", { class: "fill", style: { width: `${Math.max(1.5, (amount / most) * 100)}%` } }), el("span", {}, t(`sort.${category}`)), pen(number(amount))),
+    names(items, learnt, redraw)));
+  return el("section", { class: "bars" }, bars.slice(0, TOP),
+    bars.length > TOP && el("details", { class: "how" }, el("summary", {}, t("sort.other")), bars.slice(TOP)));
+}
+
+/** The shops and people in one category. A tap moves one to another category, for good. */
+function names(items, learnt, redraw) {
+  const groups = [...Map.groupBy(items, nameOf)].map(([name, list_]) => ({ name, n: list_.length, amount: list_.reduce((sum, item) => sum + item.out, 0) }))
+    .sort((a, b) => b.amount - a.amount).slice(0, 12);
+  return el("ul", { class: "payments" }, groups.map(({ name, n, amount }) => {
+    const item = el("li", {}, el("button", { type: "button", on: { click: () => move(item, name, learnt, redraw) } },
+      el("span", {}, name), el("span", { class: "quiet" }, n > 1 ? `× ${n}` : ""), pen(rupees(amount))));
+    return item;
+  }));
+}
+
+function move(item, name, learnt, redraw) {
+  if (item.nextElementSibling?.classList.contains("note")) return item.nextElementSibling.remove();
+  item.after(stuck(el("li", { class: "note" }, el("p", { class: "ask" }, t("spend.sort")),
+    el("div", { class: "chips" }, MONEY_OUT.map((category) => button(t(`sort.${category}`), () => {
+      put({ learnt: { ...learnt, [normalise(name)]: category } });
+      announce(t("spend.sort.all", { name }));
+      redraw();
+    }, "chip"))))));
+}
+
+function changes({ biggest }, whole) {
+  if (whole.length < 2 || !biggest.length) return null;
+  const month = monthName(whole.at(-1).month, undefined);
+  const texts = biggest.slice(0, 3).map(({ category, change }) => t(change > 0 ? "spend.change.up" : "spend.change.down", { amount: rupees(Math.abs(change)), what: t(`sort.${category}`), month }));
+  return el("section", {}, el("h2", {}, t("spend.change")), el("ul", { class: "dots" }, texts.map((text) => el("li", {}, text))));
+}
+
+function fees({ charges, months: all }) {
+  if (!charges.total) return el("section", {}, el("h2", {}, t("spend.fees")), el("p", {}, t("spend.fees.none")));
+  return el("section", {}, el("h2", {}, t("spend.fees")),
+    el("p", {}, t("spend.fees.total", { amount: rupees(charges.total), months: months(all.length) })), list(charges.rows));
+}
+
+const repeats = ({ repeats: items }) => items.length > 0 && el("section", {}, el("h2", {}, t("spend.repeats")),
+  el("dl", { class: "sums tight" }, items.filter((item) => item.direction === "out").slice(0, 8).map((item) => row(item.name, item.amount, { note: null }))));
+
+function use({ for_page: numbers }) {
+  if (!numbers || isExample()) return null;
+  const node = button(t("spend.use"), () => {
+    putMe({ ...Object.fromEntries(Object.entries(numbers).filter(([, value]) => value != null)), costs: null });
+    node.replaceWith(el("p", { class: "pen" }, t("spend.used")));
+  });
+  return node;
+}

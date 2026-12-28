@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app import ask as asking
-from app import config
+from app import config, first
 from app.engine import check
 from app.guard import DAY, HOUR, Limiter, visitor
 from app.letters import NothingToWrite, letter
@@ -70,6 +70,7 @@ sarvam = Sarvam(api_key=settings.api_key) if settings.api_key else None
 reads_by_visitor = Limiter(settings.reads_per_hour, HOUR)
 reads_by_all = Limiter(settings.reads_per_day_for_everyone, DAY)
 small_calls = Limiter(60, HOUR)
+small_calls_first = Limiter(200, HOUR)
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -251,6 +252,32 @@ async def note(request: Request, audio: Annotated[UploadFile, File()], lang: Ann
         return NoteReply(heard=heard, english=heard, sig=signer.sign_line(heard, "note"))
     heard, english = await asyncio.gather(service().hear(*sound, lang), service().hear(*sound, lang, english=True))
     return NoteReply(heard=heard, english=english, sig=signer.sign_line(english, "note"))
+
+
+def count_small(request: Request) -> None:
+    spend(small_calls_first, visitor(request))
+
+
+def count_reading(request: Request) -> None:
+    if not settings.live:
+        raise Refused("not_configured")
+    spend(reads_by_visitor, visitor(request))
+    spend(reads_by_all, "everyone")
+
+
+app.include_router(
+    first.routes(
+        service=service,
+        count=count_small,
+        refuse=Refused,
+        sign=signer.sign_line,
+        sound_of=sound_of,
+        ticket=lambda job: signer.pack("slip", {"job": job}, PAPER_LIFE, int(time.time())),
+        job_of=lambda paper_id: signer.unpack("slip", paper_id, int(time.time()))["job"],
+        count_reading=count_reading,
+        is_picture=is_picture,
+    )
+)
 
 
 def numbers_in(text: str) -> list[str]:

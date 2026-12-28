@@ -33,6 +33,7 @@ const recordings = () =>
     .catch(() => ({})));
 
 async function find(line) {
+  if (line.load) return URL.createObjectURL(await line.load());
   const file = (await recordings())[await keyOf(line)];
   if (file) return `/audio/${file}`;
   if (!line.sig || !live) return null;
@@ -60,6 +61,14 @@ const play = (url) =>
     player.play().catch(done);
   });
 
+/** Forgets every sentence that was spoken. */
+export async function forget() {
+  hush();
+  player.removeAttribute("src");
+  for (const sound of sounds.values()) URL.revokeObjectURL(await sound);
+  sounds.clear();
+}
+
 export function hush() {
   turn++;
   player.pause();
@@ -82,8 +91,8 @@ export async function say(lines, onLine = () => {}) {
   if (mine === turn) onLine(-1);
 }
 
-/** Starts listening. Returns `stop()` and a promise of the sound. */
-export async function listen() {
+/** Starts listening. Returns `stop()`, the live `microphone`, and a promise of the sound. */
+export async function listen(longest = LONGEST_QUESTION) {
   hush();
   const microphone = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => {
     throw new api.Problem("microphone");
@@ -102,6 +111,6 @@ export async function listen() {
   });
   recorder.start();
   const stop = () => recorder.state === "recording" && recorder.stop();
-  setTimeout(stop, LONGEST_QUESTION);
-  return { stop, sound };
+  setTimeout(stop, longest);
+  return { stop, sound, microphone };
 }

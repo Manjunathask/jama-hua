@@ -4,7 +4,7 @@ import { Problem } from "./api.js";
 
 const LONGEST = 1800;
 const PAGES = 3;
-const PDF = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
+const PDF = "/vendor/pdfjs/";
 
 const toBlob = (canvas, quality) => new Promise((done) => canvas.toBlob(done, "image/jpeg", quality));
 
@@ -42,10 +42,8 @@ async function fromPhoto(file, limit) {
 }
 
 async function fromPdf(file, limit, askPassword, most) {
-  const pdf = await import(`${PDF}pdf.min.mjs`);
-  // A worker from another site must be started from a blob.
-  const starter = new Blob([`import "${PDF}pdf.worker.min.mjs";`], { type: "text/javascript" });
-  pdf.GlobalWorkerOptions.workerSrc = URL.createObjectURL(starter);
+  const pdf = await import(`${PDF}pdf.min.js`);
+  pdf.GlobalWorkerOptions.workerSrc = `${PDF}pdf.worker.min.js`;
   const task = pdf.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
   task.onPassword = async (use) => use(await askPassword());
   const book = await task.promise.catch(() => {

@@ -14,44 +14,46 @@ from app.schemas import MAX_CODE, MAX_NAME, MAX_PAGES, Box, Passbook, PassbookRo
 PaperKind = Literal["payslip", "passbook"]
 
 
-def _field(description: str, kind: str = "string") -> dict:
+def described(description: str, kind: str = "string") -> dict:
     return {"type": kind, "description": description}
 
 
 def schema_for(kind: PaperKind) -> dict:
     account = {
-        "uan": _field("Universal Account Number (UAN), including leading zeros"),
-        "member_id": _field("PF account number or member ID, including letters and zeros"),
+        "uan": described("Universal Account Number (UAN), including leading zeros"),
+        "member_id": described("PF account number or member ID, including letters and zeros"),
     }
     if kind == "payslip":
         fields = {
-            "employee_name": _field("Name of the employee receiving pay"),
-            "employer_name": _field("Company or contractor issuing the payslip"),
+            "employee_name": described("Name of the employee receiving pay"),
+            "employer_name": described("Company or contractor issuing the payslip"),
             **account,
-            "wage_month": _field(
+            "wage_month": described(
                 "Month the salary is for, copied exactly as printed, such as Sep-2026 or September 2026. "
                 "Not the payment date"
             ),
-            "pf_cut": _field("Employee PF or EPF deducted this month in rupees", "number"),
-            "vpf_cut": _field("Voluntary PF (VPF) deducted this month, only if listed separately", "number"),
+            "pf_cut": described("Employee PF or EPF deducted this month in rupees", "number"),
+            "vpf_cut": described("Voluntary PF (VPF) deducted this month, only if listed separately", "number"),
         }
     else:
         columns = {
-            "wage_month": _field("Wage month copied exactly as printed, such as Apr-2026 or 04/2026, null if absent"),
-            "credited_on": _field("Transaction date copied exactly as printed, such as 12-05-2026"),
-            "type": _field("Transaction type CR or DR"),
-            "particulars": _field("Particulars exactly as printed, including any due month"),
-            "employee_share": _field("Employee share in rupees", "number"),
-            "employer_share": _field("Employer share in rupees", "number"),
-            "pension_share": _field("Pension share in rupees", "number"),
+            "wage_month": described(
+                "Wage month copied exactly as printed, such as Apr-2026 or 04/2026, null if absent"
+            ),
+            "credited_on": described("Transaction date copied exactly as printed, such as 12-05-2026"),
+            "type": described("Transaction type CR or DR"),
+            "particulars": described("Particulars exactly as printed, including any due month"),
+            "employee_share": described("Employee share in rupees", "number"),
+            "employer_share": described("Employer share in rupees", "number"),
+            "pension_share": described("Pension share in rupees", "number"),
         }
         fields = {
-            "member_name": _field("Name of the PF member"),
-            "establishment_name": _field("Name of the registered establishment"),
+            "member_name": described("Name of the PF member"),
+            "establishment_name": described("Name of the registered establishment"),
             **account,
-            "financial_year": _field("Financial year of this statement as YYYY-YYYY"),
-            "printed_on": _field("Date after 'Printed On' at the end of the passbook, copied exactly as printed"),
-            "total_employee_share": _field(
+            "financial_year": described("Financial year of this statement as YYYY-YYYY"),
+            "printed_on": described("Date after 'Printed On' at the end of the passbook, copied exactly as printed"),
+            "total_employee_share": described(
                 "Employee share only from the 'Total Contributions for the year' line", "number"
             ),
             "rows": {
@@ -89,7 +91,7 @@ _MONTH = re.compile(
 )
 
 
-def _month(text: str) -> str | None:
+def month_in(text: str) -> str | None:
     """The month a printed label names, or None if it names no month or more than one."""
     found = set()
     for match in _MONTH.finditer(text):
@@ -122,7 +124,7 @@ def _year(text: str) -> str | None:
     return None
 
 
-def _money(text: str) -> int | None:
+def money(text: str) -> int | None:
     amount = text.removeprefix("₹").strip().replace("\u00a0", " ")
     if len(amount) > 32 or not re.fullmatch(
         r"(?:[0-9]+|[0-9]{1,3}(?:[, ][0-9]{3})+|[0-9]{1,2}(?:[, ][0-9]{2})+[, ][0-9]{3})(?:\.[0-9]+)?",
@@ -215,7 +217,7 @@ def _row_box(annotations: dict) -> Box | None:
     )
 
 
-class _Fields:
+class Fields:
     def __init__(self, values: object, annotations: object) -> None:
         self.values = _dict(values)
         self.annotations = _dict(annotations)
@@ -239,16 +241,16 @@ class _Fields:
 
 
 def to_payslip(raw: dict, paper_id: str) -> Payslip:
-    fields = _Fields(_dict(raw).get("result"), _dict(raw).get("annotations"))
+    fields = Fields(_dict(raw).get("result"), _dict(raw).get("annotations"))
     return Payslip(
         id=paper_id,
         employee_name=fields.read("employee_name"),
         employer_name=fields.read("employer_name"),
         uan=fields.read("uan", _uan),
         member_id=fields.read("member_id", _member_id),
-        wage_month=fields.read("wage_month", _month),
-        pf_cut=fields.read("pf_cut", _money),
-        vpf_cut=fields.read("vpf_cut", _money),
+        wage_month=fields.read("wage_month", month_in),
+        pf_cut=fields.read("pf_cut", money),
+        vpf_cut=fields.read("vpf_cut", money),
     )
 
 
@@ -279,19 +281,19 @@ def _due_month(text: str) -> str | None:
         re.IGNORECASE,
     )
     if match:
-        return _month(match[1])
+        return month_in(match[1])
     return None
 
 
-def _row(fields: _Fields) -> PassbookRow:
+def _row(fields: Fields) -> PassbookRow:
     return PassbookRow(
         kind=_kind(_text(fields.values.get("type")) or "", _text(fields.values.get("particulars")) or ""),
-        wage_month=fields.read("wage_month", _month),
+        wage_month=fields.read("wage_month", month_in),
         due_month=fields.read("particulars", _due_month),
         credited_on=fields.read("credited_on", _date),
-        employee_share=fields.read("employee_share", _money),
-        employer_share=fields.read("employer_share", _money),
-        pension_share=fields.read("pension_share", _money),
+        employee_share=fields.read("employee_share", money),
+        employer_share=fields.read("employer_share", money),
+        pension_share=fields.read("pension_share", money),
         box=_row_box(fields.annotations),
     )
 
@@ -308,13 +310,13 @@ def _yearly_total(field: Read[int], rows: list[PassbookRow]) -> Read[int]:
 
 
 def to_passbook(raw: dict, paper_id: str, pages: int) -> Passbook:
-    fields = _Fields(_dict(raw).get("result"), _dict(raw).get("annotations"))
+    fields = Fields(_dict(raw).get("result"), _dict(raw).get("annotations"))
     values = _list(fields.values.get("rows"))
     annotations = _list(fields.annotations.get("rows"))
     # A truncated table could turn a real deposit into a missing one.
     if len(values) > 60:
         values = []
-    rows = [_row(_Fields(row, annotations[i] if i < len(annotations) else None)) for i, row in enumerate(values)]
+    rows = [_row(Fields(row, annotations[i] if i < len(annotations) else None)) for i, row in enumerate(values)]
     return Passbook(
         id=paper_id,
         pages=pages if type(pages) is int and 1 <= pages <= MAX_PAGES else 1,
@@ -324,6 +326,6 @@ def to_passbook(raw: dict, paper_id: str, pages: int) -> Passbook:
         member_id=fields.read("member_id", _member_id),
         financial_year=fields.read("financial_year", _year),
         printed_on=fields.read("printed_on", _date),
-        total_employee_share=_yearly_total(fields.read("total_employee_share", _money), rows),
+        total_employee_share=_yearly_total(fields.read("total_employee_share", money), rows),
         rows=rows,
     )

@@ -3,11 +3,12 @@ You listen to a young person in India talking about their money and write down o
 amounts: one entry for every amount of money they said. "what" is their own word for it, such as rent. "rupees" is the full number. "field" is one of:
 {fields}
 
-depends: does anyone, such as parents, depend on their income? yes, no or not said.
-cover: health insurance. employer if it comes from their office or company, own if they bought it, both only if they have the two, none if they have no health insurance, or not said.
-income: new if they joined recently or are on probation; uncertain if they are on notice, on contract, freelance, or it changes from month to month; otherwise not said.
+depends: yes if they say that someone lives on their income or is their responsibility, no if they say nobody does, otherwise not said. Sending money home alone is not said.
+cover: health insurance. employer if it comes from their office or company, own if they bought it, both only if they have the two, none only if they say they have no health insurance, otherwise not said.
+income: new if they joined recently or are on probation; uncertain if their job or pay is not certain (on notice, on contract, freelance, changes from month to month); otherwise not said. Being unsure about what they spend is not said.
 
-Rent, food and travel are each their own "cost" entry. One total for all costs is "all_costs".
+Rent, food and travel are each their own "cost" entry if each has its own amount. If they name one amount for several things together, such as "rent and food take 22", write one "cost" entry: {"what":"rent and food","field":"cost","rupees":22000}.
+One total for everything they spend is "all_costs".
 What remains, is left or is saved at the end of the month without saying where is "left_over", not a cost.
 A range such as "20 to 60" or "kabhi 20 kabhi 60" is one entry with the lower number.
 If they say they have no loan, no EMI, no card dues or send nothing home, write that field with 0 rupees.

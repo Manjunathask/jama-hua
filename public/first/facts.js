@@ -9,6 +9,8 @@ export const FACTS = {
   deposit_rate: { value: 6.25, highest: 6.6, as_of: "2026-12-28", source: "https://www.icici.bank.in/personal-banking/deposits/fixed-deposit/fd-interest-rates" },
   // How much consumer prices rose in a year, all India.
   price_rise: { value: 6.17, average_12_months: 4.13, as_of: "2026-11", source: "https://www.mospi.gov.in/uploads/latestreleasesfiles/1797245162241-Press%20Release%20of%20CPI%20for%20November%202026.pdf" },
+  // Percent a month on a card bill that is not paid in full. The usual rate at SBI Card, HDFC, ICICI and Axis.
+  card_rate: { value: 3.75, as_of: "2026-12-28", source: "https://www.sbicard.com/sbi-card-en/assets/docs/pdf/kfs/key-fact-statement.pdf" },
   // Rupees insured per person and bank, savings and deposits together, interest included.
   insured: { value: 500000, as_of: "2026-12-28", source: "https://www.dicgc.org.in/FAQs" },
   // Months of living costs to keep aside.

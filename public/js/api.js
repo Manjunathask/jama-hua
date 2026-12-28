@@ -6,7 +6,7 @@ export class Problem extends Error {
   }
 }
 
-async function call(path, options) {
+export async function call(path, options) {
   let reply;
   try {
     reply = await fetch(path, options);
@@ -18,13 +18,13 @@ async function call(path, options) {
   throw new Problem(body.error ?? (reply.status === 413 ? "too_big" : "upstream"));
 }
 
-const asJson = (body) => ({
+export const asJson = (body) => ({
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
 });
 
-function asForm(fields) {
+export function asForm(fields) {
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) {
     if (Array.isArray(value)) for (const item of value) body.append(name, item.blob, item.name);
@@ -34,7 +34,7 @@ function asForm(fields) {
 }
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const nameOf = (blob) => (blob.type.includes("mp4") ? "voice.mp4" : blob.type.includes("ogg") ? "voice.ogg" : "voice.webm");
+export const nameOf = (blob) => (blob.type.includes("mp4") ? "voice.mp4" : blob.type.includes("ogg") ? "voice.ogg" : "voice.webm");
 
 export const health = async () => (await call("/api/health")).json();
 

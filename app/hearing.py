@@ -6,6 +6,7 @@ The model only sorts words into boxes. It never advises, adds up or fills a gap.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Literal
 
@@ -33,6 +34,7 @@ _PROMPTS = Path(__file__).with_name("prompts")
 TELL = (_PROMPTS / "tell.txt").read_text(encoding="utf-8")
 TELL = TELL.replace("{fields}", "\n".join(f"- {name}: {meaning}" for name, meaning in AMOUNTS.items())).strip()
 QUERY = (_PROMPTS / "query.txt").read_text(encoding="utf-8").strip()
+PRICE = (_PROMPTS / "price.txt").read_text(encoding="utf-8").strip()
 
 ASKED = {
     "comes_in": "how much comes in each month",
@@ -110,6 +112,14 @@ class Query(BaseModel):
     days: int = Field(ge=0, le=400)
 
 
+class Price(BaseModel):
+    """What something costs that they would like to have."""
+
+    thing: str = Field(max_length=60)
+    rupees: int = Field(ge=0, le=MOST_RUPEES)
+    monthly: bool
+
+
 def _strict(model: type[BaseModel], name: str) -> dict[str, Any]:
     """The JSON schema in the form the model's strict mode accepts."""
 
@@ -135,6 +145,7 @@ def _strict(model: type[BaseModel], name: str) -> dict[str, Any]:
 
 TOLD_SHAPE = _strict(Told, "told")
 QUERY_SHAPE = _strict(Query, "query")
+PRICE_SHAPE = _strict(Price, "price")
 
 
 def tell_messages(said: str, asked: str | None) -> list[dict[str, str]]:
@@ -151,6 +162,27 @@ def tell_messages(said: str, asked: str | None) -> list[dict[str, str]]:
 
 def query_messages(said: str, today: str) -> list[dict[str, str]]:
     return [{"role": "system", "content": f"{QUERY}\nToday is {today}."}, {"role": "user", "content": said}]
+
+
+def price_messages(said: str) -> list[dict[str, str]]:
+    return [{"role": "system", "content": PRICE}, {"role": "user", "content": said}]
+
+
+def merge_doubles(told: Told, said: str) -> Told:
+    """ "Rent and food take 25,000" is one amount. If it came back once for each, count it once."""
+    spoken = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", said)]
+    kept: dict[int, Amount] = {}
+    amounts = []
+    for amount in told.amounts:
+        times = sum(n in (amount.rupees, amount.rupees / 1000, amount.rupees / 100_000) for n in spoken)
+        if amount.field == "cost" and amount.rupees and times == 1:
+            if first := kept.get(amount.rupees):
+                first.what = f"{first.what} + {amount.what}"[:60]
+                continue
+            kept[amount.rupees] = amount
+        amounts.append(amount)
+    told.amounts = amounts
+    return told
 
 
 def parse[T: BaseModel](text: str | None, model: type[T]) -> T | None:

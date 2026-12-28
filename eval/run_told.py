@@ -37,7 +37,8 @@ async def main() -> None:
         async with at_once:
             start = time.monotonic()
             reply = await sarvam.write_json(hearing.tell_messages(said, asked), hearing.TOLD_SHAPE)
-            return hearing.parse(reply, hearing.Told), time.monotonic() - start
+            told = hearing.parse(reply, hearing.Told)
+            return told and hearing.merge_doubles(told, said), time.monotonic() - start
 
     replies = await asyncio.gather(*(one(asked, said) for asked, said, _ in items))
     right = 0

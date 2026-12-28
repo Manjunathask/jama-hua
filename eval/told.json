@@ -27,10 +27,18 @@
     ["ಸಂಬಳ ನಲವತ್ತೆಂಟು, ಖರ್ಚು ಇಪ್ಪತ್ತೈದು", {"comes_in": 48000, "all_costs": 25000}],
     ["I make 6 lakhs a year", {"package": 600000}],
     ["rent 14k split, groceries 4k, metro 1.5k, eating out 6k, netflix and all 800", {"cost": 26300}],
-    ["bas itna pata hai ki mahine ke end mein kuch nahi bachta", {}],
+    ["bas itna pata hai ki mahine ke end mein kuch nahi bachta", {"left_over": 0}],
     ["Forty five credited on the first, around ten left by month end", {"comes_in": 45000, "left_over": 10000}],
     ["मैं हर महीने मम्मी को 12000 भेजती हूँ और किराया 9500 है", {"sent_home": 12000, "cost": 9500}],
-    ["1.25 lakh savings, 50k FD, gold 80 thousand", {"in_savings": 125000, "in_deposits": 50000, "invested": 80000}]
+    ["1.25 lakh savings, 50k FD, gold 80 thousand", {"in_savings": 125000, "in_deposits": 50000, "invested": 80000}],
+    ["ನನಗೆ ತಿಂಗಳಿಗೆ 50,000 ಬರುತ್ತೆ, ಬಾಡಿಗೆ ಮತ್ತು ಊಟಕ್ಕೆ 25,000 ಹೋಗುತ್ತೆ, ಬ್ಯಾಂಕ್ನಲ್ಲಿ 1.5 ಲಕ್ಷ ಇದೆ.", {"comes_in": 50000, "cost": 25000, "in_savings": 150000}],
+    ["I get 50000 a month. Rent and food take 22. I send 8000 home and 1.8 lakh is lying in the bank.", {"comes_in": 50000, "cost": 22000, "sent_home": 8000, "in_savings": 180000}],
+    ["मेरी सैलरी 45,000 है, किराया और खाना मिलाकर 18,000, 10,000 घर भेजती हूँ और 2,50,000 सेविंग्स में पड़े हैं।", {"comes_in": 45000, "cost": 18000, "sent_home": 10000, "in_savings": 250000}],
+    ["Salary 60k, rent 10k, food 10k, 3 lakh FD", {"comes_in": 60000, "cost": 20000, "in_deposits": 300000}],
+    ["Rent, food, travel, phone, all together 28 thousand, salary 55", {"all_costs": 28000, "comes_in": 55000}],
+    ["ಸಂಬಳ 38 ಸಾವಿರ, ಪಿಜಿ 9 ಸಾವಿರ, ಊಟ ಮತ್ತು ಓಡಾಟ 7 ಸಾವಿರ, ಅಪ್ಪನಿಗೆ 5 ಸಾವಿರ", {"comes_in": 38000, "cost": 16000, "sent_home": 5000}],
+    ["mahine ka 30 aata hai, 5 bachta hai", {"comes_in": 30000, "left_over": 5000}],
+    ["I save about 15k a month in my account, salary is 52k and I have 90k there now", {"comes_in": 52000, "saving": 15000, "in_savings": 90000}]
   ],
   "short_answers": [
     ["comes_in", "fifty", {"comes_in": 50000}],
