@@ -1,0 +1,270 @@
+{
+  "job_id": "20270502_1ddb5066-252e-5aab-a03f-38954827ba1f",
+  "type": "extract",
+  "status": "completed",
+  "usage": {
+    "pages_total": 1,
+    "pages_processed": 1,
+    "pages_succeeded": 1,
+    "pages_failed": 0
+  },
+  "result": {
+    "member_name": "Meera Nivara",
+    "establishment_name": "Cloudfern Courtyard Services Pvt Ltd",
+    "uan": null,
+    "member_id": "xxzzz/0000001/000/0000002",
+    "financial_year": "2026-27",
+    "printed_on": null,
+    "total_employee_share": null,
+    "rows": [
+      {
+        "wage_month": null,
+        "credited_on": "12/09/2026",
+        "type": "CR",
+        "particulars": "Cont. For Due-Month 092026",
+        "employee_share": "1,800.00",
+        "employer_share": null,
+        "pension_share": 1250
+      },
+      {
+        "wage_month": "Sep-2026",
+        "credited_on": null,
+        "type": "CR",
+        "particulars": "Cont. For Due-Month 102026",
+        "employee_share": 1800,
+        "employer_share": null,
+        "pension_share": null
+      }
+    ]
+  },
+  "annotations": {
+    "member_name": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.08,
+            0.43,
+            0.103
+          ]
+        }
+      ]
+    },
+    "uan": {
+      "confidence": 0,
+      "sources": []
+    },
+    "member_id": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.233,
+            0.53,
+            0.256
+          ]
+        }
+      ]
+    },
+    "financial_year": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.284,
+            0.35,
+            0.307
+          ]
+        }
+      ]
+    },
+    "printed_on": {
+      "confidence": 0,
+      "sources": []
+    },
+    "total_employee_share": {
+      "confidence": 0,
+      "sources": []
+    },
+    "rows": [
+      {
+        "wage_month": {
+          "confidence": 0,
+          "sources": []
+        },
+        "type": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.27,
+                0.4,
+                0.305,
+                0.423
+              ]
+            }
+          ]
+        },
+        "particulars": {
+          "confidence": 0.91,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.32,
+                0.4,
+                0.65,
+                0.423
+              ]
+            }
+          ]
+        },
+        "employee_share": {
+          "confidence": 0.76,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+              "filename": "page-1.jpg",
+              "region_norm": [
+                0.665,
+                0.4,
+                0.755,
+                0.423
+              ]
+            }
+          ]
+        },
+        "employer_share": {
+          "confidence": 0,
+          "sources": []
+        },
+        "pension_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.89,
+                0.4,
+                0.975,
+                0.423
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "wage_month": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.02,
+                0.464,
+                0.125,
+                0.487
+              ]
+            }
+          ]
+        },
+        "credited_on": {
+          "confidence": 0,
+          "sources": []
+        },
+        "type": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.27,
+                0.464,
+                0.305,
+                0.487
+              ]
+            }
+          ]
+        },
+        "particulars": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.32,
+                0.464,
+                0.65,
+                0.487
+              ]
+            }
+          ]
+        },
+        "employee_share": {
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.665,
+                0.464,
+                0.755,
+                0.487
+              ]
+            }
+          ]
+        },
+        "employer_share": {
+          "confidence": 0,
+          "sources": []
+        },
+        "pension_share": {
+          "confidence": 0,
+          "sources": []
+        }
+      }
+    ]
+  },
+  "source_map": {
+    "a35ca603-7fa3-5da7-af59-d8c181a5894e:1": {
+      "document_id": "a35ca603-7fa3-5da7-af59-d8c181a5894e",
+      "filename": "page-1.jpg"
+    }
+  },
+  "documents": [
+    {
+      "filename": "page-1.jpg",
+      "page_count": 1,
+      "status": "completed",
+      "language": "hi-IN"
+    }
+  ],
+  "version": 1
+}
