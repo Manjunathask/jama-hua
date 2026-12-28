@@ -156,7 +156,6 @@ async def health():
 async def read_paper(
     request: Request,
     kind: Annotated[Literal["payslip", "passbook"], Form()],
-    lang: Annotated[Lang, Form()],
     file: Annotated[list[UploadFile], File()],
 ):
     if not settings.live:
@@ -168,7 +167,7 @@ async def read_paper(
         raise Refused("wrong_type")
     spend(reads_by_visitor, visitor(request))
     spend(reads_by_all, "everyone")
-    job = await service().start_reading(kind, pictures, lang)
+    job = await service().start_reading(kind, pictures)
     ticket = {"job": job, "kind": kind, "pages": len(pictures)}
     return {"paper_id": signer.pack("paper", ticket, PAPER_LIFE, int(time.time()))}
 

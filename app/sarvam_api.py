@@ -68,14 +68,14 @@ class Sarvam:
     def __init__(self, api_key: str | None = None, client: AsyncSarvamAI | None = None) -> None:
         self.client = client or AsyncSarvamAI(api_subscription_key=api_key or "", timeout=25)
 
-    async def start_reading(self, kind: PaperKind, pictures: list[bytes], lang: Lang) -> str:
-        # The paper's language is independent of the language chosen for the answer.
+    async def start_reading(self, kind: PaperKind, pictures: list[bytes]) -> str:
+        # Everything we need is printed in English on both papers, whatever language the answer is in.
         files = [(f"page-{i}.jpg", picture, "image/jpeg") for i, picture in enumerate(pictures, 1)]
         job = await _call(
             self.client.doc_ai.extract,
             idempotency_key=str(uuid4()),
             file=files,
-            language="en-IN" if kind == "payslip" else "hi-IN",
+            language="en-IN",
             mode="basic",
             output_format="json",
             auto_orient=False,

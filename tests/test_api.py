@@ -22,7 +22,7 @@ class FakeSarvam:
         self.choice = ("what_now", 0.93)
         self.translated = lambda text: "ಕನ್ನಡ: " + text
 
-    async def start_reading(self, kind, pictures, lang):
+    async def start_reading(self, kind, pictures):
         self.calls.append(("start", kind, len(pictures)))
         return "job-123"
 
@@ -73,7 +73,7 @@ def checked(web, lang="en-IN"):
 
 def send(web, kind="payslip", count=1, data=JPEG):
     files = [("file", (f"page-{i}.jpg", data, "image/jpeg")) for i in range(1, count + 1)]
-    return web.post("/api/papers", data={"kind": kind, "lang": "kn-IN"}, files=files)
+    return web.post("/api/papers", data={"kind": kind}, files=files)
 
 
 def test_health(web):

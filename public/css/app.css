@@ -856,6 +856,15 @@ figure > canvas {
   flex: 0 1 auto;
 }
 
+/* A whole table row is too wide for a phone, so it scrolls sideways. */
+.strip.whole {
+  overflow-x: auto;
+}
+
+.strip.whole canvas {
+  min-width: 640px;
+}
+
 .no-line {
   color: var(--red);
   font-weight: 700;

@@ -60,7 +60,14 @@ async function fromPdf(file, limit, askPassword, most) {
     canvas.width = Math.round(viewport.width);
     canvas.height = Math.round(viewport.height);
     await page.render({ canvasContext: canvas.getContext("2d"), viewport, background: "#fff" }).promise;
-    pictures.push(await finish(canvas, limit));
+    const { items } = await page.getTextContent();
+    const words = items.filter((item) => item.str?.trim()).map((item) => {
+      const [, , c, d, x, y] = pdf.Util.transform(viewport.transform, item.transform);
+      const [left, foot] = [x / viewport.width, y / viewport.height];
+      const box = { x1: left, x2: left + item.width * viewport.scale / viewport.width, y1: foot - Math.hypot(c, d) / viewport.height, y2: foot };
+      return { text: item.str, ...box };
+    });
+    pictures.push({ ...(await finish(canvas, limit)), words });
     canvas.width = 0;
   }
   await book.destroy();

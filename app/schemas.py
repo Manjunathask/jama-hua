@@ -55,13 +55,17 @@ class Model(BaseModel):
 
 
 class Box(Model):
-    """A place on a page. Fractions of the upright picture, measured from its top left."""
+    """A place on a page. Fractions of the upright picture, measured from its top left.
+
+    A wide box is only the area that holds the value, such as a whole table.
+    """
 
     page: int = Field(default=1, ge=1)
     x1: float = Field(ge=0, le=1)
     y1: float = Field(ge=0, le=1)
     x2: float = Field(ge=0, le=1)
     y2: float = Field(ge=0, le=1)
+    wide: bool = False
 
 
 class Read(Model, Generic[T]):

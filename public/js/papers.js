@@ -78,7 +78,7 @@ export function papersScreen(state, { check, example, restart }) {
     Object.assign(paper, { status: "reading", error: null });
     draw();
     try {
-      paper.reading = await api.readPaper(paper.kind, paper.pictures, lang());
+      paper.reading = await api.readPaper(paper.kind, paper.pictures);
       paper.status = "ready";
     } catch (problem) {
       Object.assign(paper, { status: "failed", error: messageFor(problem) });

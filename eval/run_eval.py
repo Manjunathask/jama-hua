@@ -4,12 +4,13 @@ import argparse
 import asyncio
 import hashlib
 import json
-import os
+from collections.abc import Callable
 from pathlib import Path
 
+from app import config
 from app.engine import check
 from app.readers import to_passbook, to_payslip
-from app.sarvam_api import Sarvam
+from app.sarvam_api import Sarvam, SarvamProblem
 from app.schemas import CheckRequest, Passbook, Payslip
 
 
@@ -25,15 +26,40 @@ def select(truth: dict, what: str, limit: int | None) -> tuple[dict, list]:
     return papers, cases
 
 
-async def read(service: Sarvam, kind: str, pictures: list[bytes]) -> dict:
-    try:
-        job = await service.start_reading(kind, pictures, "en-IN")
-        async with asyncio.timeout(180):
-            while (reply := await service.get_reading(job)) is None:
-                await asyncio.sleep(2)
-        return reply
-    except Exception:
-        raise SystemExit("Could not read the paper. Completed replies are cached.") from None
+def cached(folder: Path, name: str, pictures: list[bytes]) -> Path:
+    """Where the reply for exactly these pictures is kept."""
+    return folder / f"{name}-{hashlib.sha256(b''.join(pictures)).hexdigest()[:20]}.json"
+
+
+async def read_new(jobs: dict[str, tuple[str, list[bytes], Path]], yes: bool, connect: Callable[[], Sarvam]) -> None:
+    """Read the papers that have no cached reply yet, a few at a time."""
+    new = [job for job in jobs.values() if not job[2].exists()]
+    cost = sum(len(pictures) for _, pictures, _ in new)
+    print(f"{cost} new pages at Rs. 1 per page. Cost Rs. {cost}.", flush=True)
+    if not new:
+        return
+    if not yes:
+        raise SystemExit("Pass --yes to authorise live reading.")
+    service = connect()
+    at_once = asyncio.Semaphore(6)
+
+    async def read(kind: str, pictures: list[bytes], path: Path) -> bool:
+        try:
+            async with at_once, asyncio.timeout(180):
+                job = await service.start_reading(kind, pictures)
+                while (reply := await service.get_reading(job)) is None:
+                    await asyncio.sleep(2)
+        except (SarvamProblem, TimeoutError):
+            return False
+        # The reply also names private download links, which must not be kept.
+        kept = {key: reply.get(key) for key in ("result", "annotations")}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(kept, ensure_ascii=False, indent=1), encoding="utf8")
+        return True
+
+    failed = (await asyncio.gather(*(read(*job) for job in new))).count(False)
+    if failed:
+        raise SystemExit(f"Could not read {failed} papers. The other replies are cached.")
 
 
 def count(fields: dict, key: str, expected: object, actual: object) -> None:
@@ -45,35 +71,23 @@ def count(fields: dict, key: str, expected: object, actual: object) -> None:
 
 def compare(fields: dict, prefix: str, expected: dict, actual: dict) -> None:
     for key in expected.keys() | actual.keys():
-        if key == "kind":
-            count(fields, prefix + key, expected.get(key), actual.get(key))
-        elif key != "box" and isinstance(expected.get(key, actual.get(key)), dict):
+        if key != "box" and isinstance(expected.get(key, actual.get(key)), dict):
             count(fields, prefix + key, expected.get(key, {}).get("value"), actual.get(key, {}).get("value"))
 
 
 def score_paper(fields: dict, kind: str, expected: dict, paper: Payslip | Passbook) -> None:
     actual = paper.model_dump(mode="json")
     compare(fields, kind + ".", expected, actual)
-    remaining = actual.get("rows", [])
+
+    def deposits(reading: dict) -> list[dict]:
+        return [row for row in reading.get("rows", []) if row["kind"] == "contribution"]
+
     # Align by any surviving date so a skipped line does not shift later rows.
-    for row in expected.get("rows", []):
-
-        def rank(candidate: dict, ref: dict = row) -> int:
-            dates = sum(
-                bool(ref[k]["value"] and ref[k]["value"] == candidate[k]["value"])
-                for k in ("wage_month", "due_month", "credited_on")
-            )
-            if ref["kind"] == "contribution":
-                return dates
-            return int(candidate["kind"] == ref["kind"]) * (
-                1 + int(ref["employee_share"]["value"] == candidate["employee_share"]["value"])
-            )
-
-        match = max(remaining, key=rank, default=None)
-        if match and rank(match):
-            remaining.remove(match)
-        else:
-            match = {}
+    dates = ("wage_month", "due_month", "credited_on")
+    remaining = deposits(actual)
+    for row in deposits(expected):
+        same = [sum(bool(row[k]["value"]) and row[k]["value"] == read[k]["value"] for k in dates) for read in remaining]
+        match = remaining.pop(same.index(max(same))) if any(same) else {}
         compare(fields, "row.", row, match)
     for extra in remaining:
         compare(fields, "row.", {}, extra)
@@ -114,35 +128,17 @@ def display(report: dict) -> None:
 async def run(folder: Path, what: str, limit: int | None, yes: bool) -> dict:
     truth = json.loads((folder / "truth.json").read_text(encoding="utf8"))
     papers, cases = select(truth, what, limit)
-    cache = folder / "raw"
     jobs = {}
-    cost = pages = 0
-    for key, (_, item) in papers.items():
+    for key, (kind, item) in papers.items():
         pictures = [(folder / f).read_bytes() for f in item["files"]]
-        digest = hashlib.sha256(b"".join(pictures)).hexdigest()[:20]
-        path = cache / f"{key}-{digest}.json"
-        jobs[key] = (pictures, path)
-        pages += len(pictures)
-        if not path.exists():
-            cost += len(pictures)
-    print(f"{cost} new pages at Rs. 1 per page. Cost Rs. {cost}.", flush=True)
-    if cost:
-        if not yes:
-            raise SystemExit("Pass --yes to authorise live reading.")
-        key_value = os.environ.get("SARVAM_API_KEY")
-        if not key_value:
-            raise SystemExit("SARVAM_API_KEY is not set.")
-        service = Sarvam(api_key=key_value)
-        cache.mkdir(exist_ok=True)
+        jobs[key] = (kind, pictures, cached(folder / "raw", key, pictures))
+    pages = sum(len(pictures) for _, pictures, _ in jobs.values())
+    await read_new(jobs, yes, lambda: Sarvam(api_key=config.load().api_key))
     fields = {}
     readings = {}
     for key, (kind, item) in papers.items():
-        pictures, path = jobs[key]
-        if path.exists():
-            raw = json.loads(path.read_text(encoding="utf8"))
-        else:
-            raw = await read(service, kind, pictures)
-            path.write_text(json.dumps(raw), encoding="utf8")
+        _, pictures, path = jobs[key]
+        raw = json.loads(path.read_text(encoding="utf8"))
         paper = to_payslip(raw, key) if kind == "payslip" else to_passbook(raw, key, len(pictures))
         score_paper(fields, kind, item["reading"], paper)
         readings[key] = paper

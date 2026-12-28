@@ -1,9 +1,16 @@
+"""Draw the papers of the three made-up workers. tools.read_samples then reads them with Sarvam."""
+
 import json
+from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
+from PIL import Image
+
+from app.schemas import Passbook, Payslip
 from tools.papers import Book, Slip, Worker, draw_passbook, draw_payslip, jpeg
 
+ROOT = Path(__file__).resolve().parent.parent / "public" / "samples"
 SAVITHA = Worker("savitha", "Savitha R", "Suvarna Facility Services Pvt Ltd", "Office cleaner", 15000, 11)
 IMRAN = Worker("imran", "Imran S", "Neelkamal Security Services", "Security guard", 13000, 12)
 LAKSHMI = Worker("lakshmi", "Lakshmi N", "Kaveri Stitching Unit", "Tailor", 14000, 13)
@@ -15,31 +22,23 @@ SAMPLES = [
 ]
 
 
-def main() -> None:
-    root = Path("public/samples")
-    index = []
+def papers() -> Iterator[tuple[str, list[tuple[Image.Image, Payslip | Passbook]]]]:
+    """Each worker's payslips and then the passbook, with what is printed on them."""
     for facts, start, layout in SAMPLES:
-        worker = facts.worker
-        folder = root / worker.id
-        folder.mkdir(parents=True, exist_ok=True)
         pages, book = draw_passbook(facts)
-        (folder / f"{book.id}.jpg").write_bytes(jpeg(pages[0]))
-        slips = []
-        for month in range(start, 11):
-            image, slip = draw_payslip(Slip(worker, month), layout)
-            (folder / f"{slip.id}.jpg").write_bytes(jpeg(image))
-            slips.append(slip.model_dump(mode="json"))
-        readings = {"payslips": slips, "passbook": book.model_dump(mode="json")}
-        (folder / "readings.json").write_text(json.dumps(readings, indent=2), encoding="utf8")
-        index.append(
-            dict(
-                id=worker.id,
-                payslips=[f"{worker.id}/{s['id']}.jpg" for s in slips],
-                passbook=[f"{worker.id}/{book.id}.jpg"],
-                readings=f"{worker.id}/readings.json",
-            )
-        )
-    (root / "index.json").write_text(json.dumps(index, indent=2), encoding="utf8")
+        slips = [draw_payslip(Slip(facts.worker, month), layout) for month in range(start, 11)]
+        yield facts.worker.id, [*slips, (pages[0], book)]
+
+
+def main() -> None:
+    index = []
+    for worker, drawn in papers():
+        (ROOT / worker).mkdir(parents=True, exist_ok=True)
+        for image, paper in drawn:
+            (ROOT / worker / f"{paper.id}.jpg").write_bytes(jpeg(image))
+        *slips, book = [f"{worker}/{paper.id}.jpg" for _, paper in drawn]
+        index.append(dict(id=worker, payslips=slips, passbook=[book], readings=f"{worker}/readings.json"))
+    (ROOT / "index.json").write_text(json.dumps(index, indent=2), encoding="utf8", newline="\n")
 
 
 if __name__ == "__main__":

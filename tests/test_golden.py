@@ -267,6 +267,17 @@ def test_another_account_with_the_same_company_cannot_be_overridden():
         assert r.reasons == ["different_account"]
 
 
+def test_a_miscounted_zero_is_not_another_account():
+    """Sarvam once read a run of ten zeros as eleven."""
+    fewer = "BGBNG0012345000012345"
+    assert check(ask(slips("07", "08"), book([JUL, AUG], member=fewer))).verdict == "all_arrived"
+    mixed = [slip("2026-07", 1800), slip("2026-08", 1800, member=fewer)]
+    assert check(ask(mixed, book([JUL, AUG]))).verdict == "all_arrived"
+    # The numbers no longer prove it is one job, so the company names must.
+    papers = slips("07"), book([JUL], company="Kaveri Garments", member=fewer)
+    assert codes(check(ask(*papers))) == ["same_employer"]
+
+
 def test_another_company_is_asked_about():
     papers = [slip("2026-07", 1800, member=None)], book([JUL], company="Kaveri Garments", member=None)
     assert codes(check(ask(*papers))) == ["same_employer"]
@@ -454,6 +465,14 @@ def test_lines_must_overlap_by_more_than_half_the_smaller_height_on_one_page(
         assert r.reasons == ["rows_do_not_add_up"]
     else:
         assert r.verdict == "all_arrived"
+
+
+def test_one_box_around_the_whole_table_is_not_a_repeated_line() -> None:
+    table = Box(page=1, x1=0, x2=1, y1=0.2, y2=0.8, wide=True)
+    rows = [r.model_copy(update={"box": table}) for r in (JUL, AUG, OCT)]
+    result = check(ask(slips(*FOUR), book(rows)))
+    assert result.reasons == []
+    assert states(result) == ["arrived", "arrived", "missing", "arrived"]
 
 
 @pytest.mark.parametrize("change", [{"member": "OTHERJOB"}, {"company": "Lilac Looms"}])

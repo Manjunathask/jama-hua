@@ -1,6 +1,7 @@
 // Both papers side by side, cropped around the place that matters.
 import { el, icon } from "./dom.js";
 import { monthName, t } from "./i18n.js";
+import { placesOf } from "./lines.js";
 
 const YELLOW = "#ffe169";
 const clamp = (n) => Math.min(1, Math.max(0, n));
@@ -37,15 +38,18 @@ const WHOLE = { x1: 0, y1: 0, x2: 1, y2: 1 };
 export async function placeOf(paper, box) {
   const picture = paper.pictures[(box?.page ?? 1) - 1] ?? paper.pictures[0];
   if (!box) return crop(picture, WHOLE, []);
+  if (box.wide) return crop(picture, around([box], { left: 0.01, right: 0.01, up: 0.01, down: 0.01 }), []);
   const height = box.y2 - box.y1;
   return crop(picture, around([box], { left: 0.4, right: 0.05, up: height * 1.5, down: height * 1.5 }), [box]);
 }
 
+const unmarked = async (paper, box) => [el("p", { class: "aside" }, t("whole_page")), await placeOf(paper, box)];
+
 async function payslipSide(paper) {
   const { wage_month: month, pf_cut: cut } = paper.reading;
-  if (!cut.box) return [el("p", { class: "aside" }, t("whole_page")), await placeOf(paper, null)];
+  if (!cut.box || cut.box.wide) return unmarked(paper, cut.box);
   const shown = [];
-  if (month.box) {
+  if (month.box && !month.box.wide) {
     const height = month.box.y2 - month.box.y1;
     const top = around([month.box], { left: 0.4, right: 0.05, up: height * 0.6, down: height * 0.6 });
     shown.push(await crop(paper.pictures[month.box.page - 1], top, [month.box]));
@@ -55,19 +59,15 @@ async function payslipSide(paper) {
 }
 
 // The left of a passbook row says which month and when; the right says how much.
-const monthOf = (row) => row.wage_month.box ?? row.due_month.box;
-const leftOf = (row) => [monthOf(row), row.credited_on.box].filter(Boolean);
-
-async function strip(paper, rows, marks, room) {
-  const page = rows[0].box.page;
-  const picture = paper.pictures[page - 1];
-  marks = marks.filter((m) => m.page === page);
-  const left = rows.flatMap(leftOf);
-  const height = { up: room.up, down: room.down };
-  const area = around(rows.map((r) => r.box), height);
-  const months = around(left.length ? left : rows.map((r) => r.box), { left: 0.02, right: 0.02 });
+async function strip(paper, places, marks, room) {
+  const picture = paper.pictures[places[0].page - 1];
+  const rows = places.map((p) => p.row);
+  const area = around(rows, room);
+  const left = places.flatMap((p) => [p.month, p.date]).filter(Boolean);
+  if (!left.length) return el("div", { class: "strip whole" }, await crop(picture, area, marks));
+  const months = around(left, { left: 0.02, right: 0.02 });
   const pieces = [await crop(picture, { ...area, x1: months.x1, x2: months.x2 }, marks)];
-  const amounts = rows.map((r) => r.employee_share.box).filter(Boolean);
+  const amounts = places.map((p) => p.share).filter(Boolean);
   if (amounts.length) {
     const side = around(amounts, { left: 0.03, right: 0.02 });
     pieces.push(await crop(picture, { ...area, x1: side.x1, x2: side.x2 }, marks));
@@ -78,41 +78,46 @@ async function strip(paper, rows, marks, room) {
 /** The passbook around a month, with a pencil line where its row would be. While we are
  * still asking the person to look, the line only names the month. */
 export async function passbookAround(paper, result, asking = false) {
-  const rows = paper.reading.rows;
-  const before = rows[result.row_before];
-  const after = rows[result.row_after];
-  const near = [before, after].filter((r) => r?.box);
-  if (!near.length) return [el("p", { class: "aside" }, t("whole_page")), await placeOf(paper, null)];
+  const places = await placesOf(paper);
+  const beside = [result.row_before, result.row_after].filter((n) => n !== null);
+  const near = beside.map((n) => places[n]);
+  if (!near.length || !near.every(Boolean)) {
+    const rows = paper.reading.rows;
+    return unmarked(paper, (rows[beside[0]] ?? rows.find((r) => r.box))?.box);
+  }
   const label = asking ? `${monthName(result.month)}?` : t("no_line_for", { month: monthName(result.month) });
-  const line = () => el("p", { class: "no-line" }, el("span", {}, label));
-  const months = near.map(monthOf).filter(Boolean);
-  const height = near[0].box.y2 - near[0].box.y1;
-  const together = near.length === 2 && before.box.page === after.box.page && after.box.y1 > before.box.y1;
+  const line = el("p", { class: "no-line" }, el("span", {}, label));
+  const marks = (place) => [place.month].filter(Boolean);
+  const height = near[0].row.y2 - near[0].row.y1;
+  const [before, after] = [places[result.row_before], places[result.row_after]];
 
-  if (!together) {
-    const shown = [];
-    if (before?.box) shown.push(await strip(paper, [before], months, { up: height * 1.6, down: height * 0.6 }));
-    shown.push(line());
-    if (after?.box) shown.push(await strip(paper, [after], months, { up: height * 0.6, down: height * 1.6 }));
-    return shown;
+  if (!before || !after || before.page !== after.page || after.row.y1 <= before.row.y1) {
+    return [
+      before && (await strip(paper, [before], marks(before), { up: height * 1.6, down: height * 0.6 })),
+      line,
+      after && (await strip(paper, [after], marks(after), { up: height * 0.6, down: height * 1.6 })),
+    ];
   }
   const room = height * 1.4;
-  const view = await strip(paper, [before, after], months, { up: room, down: room });
-  const top = before.box.y1 - room;
-  const tall = after.box.y2 + room - top;
-  const mark = line();
-  mark.classList.add("over");
-  mark.style.top = `${((before.box.y2 + after.box.y1) / 2 - top) / tall * 100}%`;
-  view.append(mark);
+  const view = await strip(paper, near, near.flatMap(marks), { up: room, down: room });
+  const top = before.row.y1 - room;
+  const tall = after.row.y2 + room - top;
+  line.classList.add("over");
+  line.style.top = `${((before.row.y2 + after.row.y1) / 2 - top) / tall * 100}%`;
+  view.append(line);
   return [view];
 }
 
 async function passbookSide(paper, result) {
-  const found = result.credits.map((c) => paper.reading.rows[c.row]).filter((r) => r?.box);
-  if (result.state === "missing" || !found.length) return passbookAround(paper, result);
-  const height = found[0].box.y2 - found[0].box.y1;
-  const marks = (row) => [...leftOf(row), row.employee_share.box].filter(Boolean);
-  return Promise.all(found.map((row) => strip(paper, [row], marks(row), { up: height * 1.5, down: height * 1.5 })));
+  if (!result.credits.length) return passbookAround(paper, result);
+  const places = await placesOf(paper);
+  const found = result.credits.map((credit) => places[credit.row]);
+  if (!found.every(Boolean)) return unmarked(paper, paper.reading.rows[result.credits[0].row].box);
+  return Promise.all(found.map((place) => {
+    const height = place.row.y2 - place.row.y1;
+    const marks = place.month || place.date ? [place.month, place.date, place.share].filter(Boolean) : [place.row];
+    return strip(paper, [place], marks, { up: height * 1.5, down: height * 1.5 });
+  }));
 }
 
 export async function openProof(result, papers) {

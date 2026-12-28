@@ -110,7 +110,7 @@ def test_messy_book() -> None:
     assert first.employee_share.raw == "1,800.00"
     assert first.employee_share.value == 1800
     assert first.employee_share.confidence == 0.76
-    assert first.employee_share.box == Box(page=1, x1=0.665, y1=0.4, x2=0.755, y2=0.423)
+    assert first.employee_share.box == Box(page=1, x1=0.665, y1=0.4, x2=0.755, y2=0.423, wide=True)
     assert second.wage_month.value == "2026-09"
     assert second.employee_share.value == 1800
     assert second.employee_share.confidence == 0
@@ -122,7 +122,33 @@ def test_month(label: str) -> None:
     assert read == Read[str](value="2026-08", raw=label, confidence=0.95)
 
 
-@pytest.mark.parametrize("label", ["2026-08-12", "12-08-2026", "12/08/2026", "12-Aug-2026"])
+@pytest.mark.parametrize(
+    ("label", "month"),
+    [
+        ("SEPTEMBER, 2026", "2026-09"),
+        ("Sept 2026", "2026-09"),
+        ("Sep'26", "2026-09"),
+        ("1-Sep-2026", "2026-09"),
+        ("Sep 30, 2026", "2026-09"),
+        ("Month : 09 / 2026", None),
+        ("For the month of September 2026", "2026-09"),
+        ("01-09-2026 to 30-09-2026", "2026-09"),
+        ("01/09/2026 - 30/09/2026", "2026-09"),
+        ("26-08-2026 to 25-09-2026", None),
+        ("Paid 05-10-2026 for Sep-2026", None),
+        ("2026-2027", None),
+        ("Septober 2026", None),
+        ("12026", None),
+    ],
+)
+def test_printed_month(label: str, month: str | None) -> None:
+    """A label that names two months names none. Then we ask."""
+    assert to_payslip(_reading("wage_month", label), "slip").wage_month.value == month
+
+
+@pytest.mark.parametrize(
+    "label", ["2026-08-12", "12-08-2026", "12/08/2026", "12.08.2026", "12-Aug-2026", "12-08-2026 11:42:10"]
+)
 def test_day_first(label: str) -> None:
     read = to_passbook(_reading("printed_on", label), "book", 1).printed_on
     assert read == Read[date](value=date(2026, 8, 12), raw=label, confidence=0.95)
@@ -214,17 +240,33 @@ def test_row_labels(detail: str, transaction: str | None, kind: str) -> None:
     assert row.due_month.value == ("2025-09" if kind == "contribution" else None)
 
 
-def test_row_box_uses_sources_on_one_page() -> None:
+def test_row_box_uses_exact_sources_on_one_page() -> None:
     raw = _load("passbook_two_pages")
+    before = to_passbook(raw, "book", 2).rows[3].box
     sources = raw["annotations"]["rows"][3]["particulars"]["sources"]
     sources.extend(
         [
             {"filename": "page-1.jpg", "bbox_norm": [0, 0, 1, 1]},
             {"filename": "page-2.jpg", "region_norm": [-0.1, 0.1, 1.2, 0.2]},
+            {"filename": "page-2.jpg", "bbox_norm": [-0.1, before.y1, 0.5, before.y2]},
         ]
     )
     row = to_passbook(raw, "book", 2).rows[3]
-    assert row.box == Box(page=2, x1=0, y1=0.1, x2=1, y2=0.2)
+    assert row.box == Box(page=2, x1=0, y1=before.y1, x2=before.x2, y2=before.y2)
+
+
+def test_what_sarvam_really_sends() -> None:
+    """A real reply gives every row the box of the whole table. That once looked like one line read many times."""
+    book = to_passbook(_load("live_passbook"), "book", 1)
+    slip = to_payslip(_load("live_payslip"), "slip")
+    assert len(book.rows) == 7
+    assert len({row.box.model_dump_json() for row in book.rows}) == 1 and book.rows[0].box.wide
+    assert slip.pf_cut.box and not slip.pf_cut.box.wide
+    assert (slip.wage_month.value, slip.wage_month.raw) == ("2026-09", "Sep-2026")
+    assert book.printed_on.value == date(2026, 12, 20)
+    result = check(ask([slip], book))
+    assert (result.verdict, result.reasons, result.questions) == ("missing", [], [])
+    assert (result.months[0].row_before, result.months[0].row_after) == (4, 5)
 
 
 @pytest.mark.parametrize("bad", [None, False, [], {"detail": "unknown"}, float("nan"), "??"])

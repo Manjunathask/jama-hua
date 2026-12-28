@@ -27,13 +27,14 @@ class Worker:
     wages: int
     number: int
 
+    # Made-up numbers with the mix of digits a real one has. No PF office is called XX.
     @property
     def uan(self) -> str:
-        return f"10000000{self.number:04}"
+        return f"99{self.number * 7654321987 % 10**10:010}"
 
     @property
     def member(self) -> str:
-        return f"XXBNG{self.number - 10:07}00{self.number:07}"
+        return f"XXBNG{self.number * 48271 % 10**7:07}000{self.number * 1373 % 10**7:07}"
 
     @property
     def shares(self) -> tuple[int, int, int]:
@@ -223,7 +224,7 @@ def book_header(p: Page, w: Worker, b: Passbook, layout: Layout) -> None:
     p.text(928, 124, "Financial Year", 23, "r", color="white")
     year = p.value(1170, 124, "2026-2027", size=29, align="r", bold=True, color="white")
     p.text(55, 218, "Establishment ID", 21)
-    p.text(293, 218, w.member[:12])
+    p.text(293, 218, w.member[:15])
     p.text(55, 269, "Establishment Name", 21)
     company = p.value(293, 269, w.company, bold=True)
     p.text(55, 320, "Member ID", 21)
@@ -276,7 +277,8 @@ def draw_passbook(facts: Book, layout: Layout = Layout()) -> tuple[list[Image.Im
             if credited:
                 row.kind = "contribution"
                 if layout.wage:
-                    row.wage_month = p.value(90, mid, f"2026-{month:02}", f"{month:02}/2026", 19, "m")
+                    label = date(2026, month, 1).strftime("%b-%Y")
+                    row.wage_month = p.value(90, mid, f"2026-{month:02}", label, 19, "m")
                 row.credited_on = p.value(
                     203 if layout.wage else 153, mid, credited, credited.strftime("%d-%m-%Y"), 19, "m"
                 )

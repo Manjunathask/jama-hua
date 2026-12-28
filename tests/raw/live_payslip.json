@@ -1,0 +1,143 @@
+{
+ "result": {
+  "employee_name": "Savitha R",
+  "employer_name": "Suvarna Facility Services Pvt Ltd",
+  "uan": "994197541857",
+  "member_id": "XXBNG05309810000015103",
+  "wage_month": "Sep-2026",
+  "pf_cut": 1800,
+  "vpf_cut": null
+ },
+ "annotations": {
+  "employee_name": {
+   "confidence": 0.9885,
+   "sources": [
+    {
+     "page_num": 1,
+     "filename": "page-1.jpg",
+     "bbox_norm": [
+      0.1782,
+      0.2618,
+      0.2653,
+      0.28
+     ],
+     "region_norm": [
+      0.0394,
+      0.2461,
+      0.8702,
+      0.3494
+     ]
+    }
+   ]
+  },
+  "employer_name": {
+   "confidence": 0.9715,
+   "sources": [
+    {
+     "page_num": 1,
+     "filename": "page-1.jpg",
+     "bbox_norm": [
+      0.2726,
+      0.1084,
+      0.7266,
+      0.1438
+     ],
+     "region_norm": [
+      0.2635,
+      0.0959,
+      0.7365,
+      0.1488
+     ]
+    }
+   ]
+  },
+  "uan": {
+   "confidence": 0.986,
+   "sources": [
+    {
+     "page_num": 1,
+     "filename": "page-1.jpg",
+     "bbox_norm": [
+      0.6145,
+      0.2618,
+      0.7387,
+      0.28
+     ],
+     "region_norm": [
+      0.0394,
+      0.2461,
+      0.8702,
+      0.3494
+     ]
+    }
+   ]
+  },
+  "member_id": {
+   "confidence": 0.9786,
+   "sources": [
+    {
+     "page_num": 1,
+     "filename": "page-1.jpg",
+     "bbox_norm": [
+      0.6137,
+      0.3176,
+      0.8556,
+      0.3358
+     ],
+     "region_norm": [
+      0.0394,
+      0.2461,
+      0.8702,
+      0.3494
+     ]
+    }
+   ]
+  },
+  "wage_month": {
+   "confidence": 0.9894,
+   "sources": [
+    {
+     "page_num": 1,
+     "filename": "page-1.jpg",
+     "bbox_norm": [
+      0.8468,
+      0.1727,
+      0.9411,
+      0.1996
+     ],
+     "region_norm": [
+      0.8377,
+      0.1613,
+      0.9485,
+      0.2067
+     ]
+    }
+   ]
+  },
+  "pf_cut": {
+   "confidence": 0.9932,
+   "sources": [
+    {
+     "page_num": 1,
+     "filename": "page-1.jpg",
+     "bbox_norm": [
+      0.8863,
+      0.4775,
+      0.9379,
+      0.4946
+     ],
+     "region_norm": [
+      0.032,
+      0.378,
+      0.968,
+      0.77
+     ]
+    }
+   ]
+  },
+  "vpf_cut": {
+   "confidence": 1,
+   "sources": []
+  }
+ }
+}

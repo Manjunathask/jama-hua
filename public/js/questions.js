@@ -1,6 +1,7 @@
 // One plain question at a time. The answer goes into our own copy of the papers.
 import { el } from "./dom.js";
 import { amount, monthName, t } from "./i18n.js";
+import { placesOf } from "./lines.js";
 import { passbookAround, placeOf } from "./proof.js";
 
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -34,6 +35,14 @@ function monthField(value, done) {
     el("label", { for: "typed" }, t("correct_month")), select, el("button", { class: "first" }, t("save")));
 }
 
+// Sarvam may give a passbook value only the box of its whole table. Then we show its line.
+async function boxOf(paper, { row, field }, read) {
+  if (row === null || (read.box && !read.box.wide)) return read.box;
+  const place = (await placesOf(paper))[row];
+  const part = { wage_month: "month", due_month: "month", employee_share: "share" }[field];
+  return place ? { page: place.page, ...(place[part] ?? place.row) } : paper.reading.rows[row].box;
+}
+
 async function confirmValue({ target }, papers, again) {
   const paper = target.paper === "payslip" ? papers.payslips.find((p) => p.reading.id === target.paper_id) : papers.passbook;
   const holder = target.row === null ? paper.reading : paper.reading.rows[target.row];
@@ -44,7 +53,7 @@ async function confirmValue({ target }, papers, again) {
     again();
   };
   const field = isMonth ? monthField(read.value, keep) : amountField(read.value, keep);
-  const place = await placeOf(paper, read.box ?? holder.box);
+  const place = await placeOf(paper, await boxOf(paper, target, read));
   if (read.value === null) return [place, field];
   const said = isMonth ? monthName(read.value, { month: "long", year: "numeric" }) : amount(read.value);
   const buttons = choices([t("yes"), () => keep(read.value)], [t("no_change"), () => buttons.replaceWith(field)]);

@@ -40,15 +40,15 @@ async def api(replies: Replies, monkeypatch: pytest.MonkeyPatch) -> AsyncIterato
         yield Sarvam(client=AsyncSarvamAI(api_subscription_key="unused", httpx_client=client))
 
 
-@pytest.mark.parametrize(("kind", "language"), [("passbook", "hi-IN"), ("payslip", "en-IN")])
-async def test_submit_one_job(api: Sarvam, replies: Replies, kind: str, language: str) -> None:
+@pytest.mark.parametrize("kind", ["passbook", "payslip"])
+async def test_submit_one_job(api: Sarvam, replies: Replies, kind: str) -> None:
     replies.send({"message": "busy"}, 503)
     started = {"job_id": "paper", "run_id": "first", "status": "queued"}
     replies.send(started)
     replies.send(started)
     pictures = [b"first picture", b"next picture"] if kind == "passbook" else [b"first picture"]
-    assert await api.start_reading(kind, pictures, "kn-IN") == "paper"
-    await api.start_reading(kind, pictures, "kn-IN")
+    assert await api.start_reading(kind, pictures) == "paper"
+    await api.start_reading(kind, pictures)
     first, retry, second = replies.requests
     assert first.url.path.endswith("/job/extract")
     assert first.headers["Idempotency-Key"]
@@ -62,7 +62,7 @@ async def test_submit_one_job(api: Sarvam, replies: Replies, kind: str, language
             assert picture in body
         assert json.dumps(schema_for(kind)).encode() in body
         assert instructions_for(kind).encode() in body
-        for value in (language, "basic", "json", "false"):
+        for value in ("en-IN", "basic", "json", "false"):
             assert f"\r\n\r\n{value}\r\n".encode() in body
 
 

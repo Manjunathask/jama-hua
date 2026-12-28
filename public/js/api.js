@@ -38,9 +38,9 @@ const nameOf = (blob) => (blob.type.includes("mp4") ? "voice.mp4" : blob.type.in
 
 export const health = async () => (await call("/api/health")).json();
 
-export async function readPaper(kind, pictures, lang) {
+export async function readPaper(kind, pictures) {
   const file = pictures.map((p, i) => ({ blob: p.blob, name: `page-${i + 1}.jpg` }));
-  const { paper_id } = await (await call("/api/papers", asForm({ kind, lang, file }))).json();
+  const { paper_id } = await (await call("/api/papers", asForm({ kind, file }))).json();
   const until = Date.now() + 90_000;
   while (Date.now() < until) {
     await wait(1500);

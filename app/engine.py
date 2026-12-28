@@ -1,5 +1,6 @@
 """Compare payslip deductions with employee contributions in a PF passbook."""
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
@@ -84,7 +85,8 @@ def _repeated(rows: list[PassbookRow]) -> bool:
     for row in rows:
         if row.kind != "contribution":
             continue
-        if row.box:
+        # A wide box holds the whole table, so it says nothing about one line.
+        if row.box and not row.box.wide:
             if any(_same_line(row.box, box) for box in boxes):
                 return True
             boxes.append(row.box)
@@ -160,6 +162,15 @@ class _Identity:
             return self.uan != other.uan
         return bool(self.employee and other.employee and not names.same_person(self.employee, other.employee))
 
+    def same_account(self, other: "_Identity") -> bool | None:
+        if not (self.member_id and other.member_id):
+            return None
+        if self.member_id == other.member_id:
+            return True
+        # Long runs of zeros are easily miscounted, so a difference only there proves nothing.
+        zeros = [re.sub("0+", "0", member_id) for member_id in (self.member_id, other.member_id)]
+        return None if zeros[0] == zeros[1] else False
+
     def different_company(self, other: "_Identity") -> bool:
         return bool(self.employer and other.employer and not names.same_company(self.employer, other.employer))
 
@@ -185,13 +196,11 @@ def _check_identity(request: CheckRequest, result: CheckResult) -> None:
 
     if any(a.different_person(b) for a, b in combinations(papers, 2)):
         result.reasons.append("different_person")
-    elif len({p.member_id for p in slips if p.member_id}) > 1 or any(
-        a.different_company(b) for a, b in combinations(slips, 2)
-    ):
+    elif any(a.same_account(b) is False or a.different_company(b) for a, b in combinations(slips, 2)):
         result.reasons.append("two_jobs")
-    elif len({p.member_id for p in papers if p.member_id}) > 1:
+    elif any(p.same_account(account) is False for p in slips):
         result.reasons.append("different_account")
-    elif any(not (p.member_id and account.member_id) and p.different_company(account) for p in slips):
+    elif any(p.same_account(account) is None and p.different_company(account) for p in slips):
         if request.answers.same_employer is False:
             result.reasons.append("different_employer")
         elif request.answers.same_employer is None:

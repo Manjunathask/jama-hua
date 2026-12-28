@@ -2,6 +2,7 @@
 
 import math
 import re
+from calendar import month_name
 from collections.abc import Callable, Iterator
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
@@ -27,14 +28,17 @@ def schema_for(kind: PaperKind) -> dict:
             "employee_name": _field("Name of the employee receiving pay"),
             "employer_name": _field("Company or contractor issuing the payslip"),
             **account,
-            "wage_month": _field("Month the salary is for, as YYYY-MM, excluding payment date"),
+            "wage_month": _field(
+                "Month the salary is for, copied exactly as printed, such as Sep-2026 or September 2026. "
+                "Not the payment date"
+            ),
             "pf_cut": _field("Employee PF or EPF deducted this month in rupees", "number"),
             "vpf_cut": _field("Voluntary PF (VPF) deducted this month, only if listed separately", "number"),
         }
     else:
         columns = {
-            "wage_month": _field("Printed wage month as YYYY-MM, null if absent"),
-            "credited_on": _field("Transaction date as YYYY-MM-DD"),
+            "wage_month": _field("Wage month copied exactly as printed, such as Apr-2026 or 04/2026, null if absent"),
+            "credited_on": _field("Transaction date copied exactly as printed, such as 12-05-2026"),
             "type": _field("Transaction type CR or DR"),
             "particulars": _field("Particulars exactly as printed, including any due month"),
             "employee_share": _field("Employee share in rupees", "number"),
@@ -46,7 +50,7 @@ def schema_for(kind: PaperKind) -> dict:
             "establishment_name": _field("Name of the registered establishment"),
             **account,
             "financial_year": _field("Financial year of this statement as YYYY-YYYY"),
-            "printed_on": _field("Print date at the end of the passbook as YYYY-MM-DD"),
+            "printed_on": _field("Date after 'Printed On' at the end of the passbook, copied exactly as printed"),
             "total_employee_share": _field(
                 "Employee share only from the 'Total Contributions for the year' line", "number"
             ),
@@ -61,7 +65,8 @@ def schema_for(kind: PaperKind) -> dict:
 
 def instructions_for(kind: PaperKind) -> str:
     common = (
-        "Use null for missing or unreadable values. Never guess or calculate. "
+        "Use null for missing or unreadable values. Never guess, calculate or reformat. "
+        "Copy months, dates and account numbers exactly as printed. "
         "Use 0 only for a printed zero. Keep paise in amounts. "
     )
     if kind == "payslip":
@@ -70,33 +75,40 @@ def instructions_for(kind: PaperKind) -> str:
             "Copy PF and separate voluntary PF independently."
         )
     return common + (
-        "Read numeric dates day first and return YYYY-MM-DD. Keep every row, including opening balances, "
-        "interest, transfers, withdrawals and totals. Never infer wage month from particulars or transaction date. "
+        "Keep every row, including opening balances, interest, transfers, withdrawals and totals. "
+        "Never infer wage month from particulars or transaction date. "
         "Use null for the yearly total unless 'Total Contributions for the year' is printed."
     )
 
 
+_MONTH = re.compile(
+    r"(?<![0-9])(?P<year>20[0-9]{2})-(?P<month>0[1-9]|1[0-2])(?:-[0-3][0-9])?(?![0-9])"  # 2026-09
+    r"|(?<![0-9])(?:[0-3]?[0-9][-/.])?(?P<month2>0[1-9]|1[0-2])[-/.]?(?P<year2>20[0-9]{2})(?![0-9])"  # 01/09/2026
+    r"|(?P<name>[a-z]{3,9})[^a-z0-9]{0,3}(?:[0-3]?[0-9],?\s+(?=20[0-9]{2}))?(?P<year3>20[0-9]{2}|[12][0-9])(?![0-9])",
+    re.IGNORECASE,
+)
+
+
 def _month(text: str) -> str | None:
-    if re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", text) and not text.startswith("0000"):
-        return text
-    if match := re.fullmatch(r"(0[1-9]|1[0-2])[-/]?([0-9]{4})", text):
-        if match[2] != "0000":
-            return f"{match[2]}-{match[1]}"
-    if match := re.fullmatch(r"([a-zA-Z]{3,9})[- ]([0-9]{2}|[0-9]{4})", text):
-        year = match[2] if len(match[2]) == 4 else "20" + match[2]
-        for fmt in ("%b-%Y", "%B-%Y"):
-            try:
-                parsed = datetime.strptime(f"{match[1]}-{year}", fmt)
-                return parsed.date().isoformat()[:7]
-            except ValueError:
-                continue
-    return None
+    """The month a printed label names, or None if it names no month or more than one."""
+    found = set()
+    for match in _MONTH.finditer(text):
+        year = match["year"] or match["year2"] or match["year3"]
+        month = match["month"] or match["month2"]
+        if match["name"]:
+            name = match["name"].capitalize()
+            month = next((f"{i:02}" for i, full in enumerate(month_name) if i and full.startswith(name)), None)
+        if month:
+            found.add(f"{year if len(year) == 4 else '20' + year}-{month}")
+    return found.pop() if len(found) == 1 else None
 
 
 def _date(text: str) -> date | None:
-    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d-%b-%Y"):
+    # The passbook prints a time after some dates.
+    match = re.match(r"([0-9]{1,4})[-/.]([0-9]{1,2}|[a-z]{3,9})[-/.]([0-9]{2,4})(?![0-9])", text, re.IGNORECASE)
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d-%b-%Y", "%d-%B-%Y"):
         try:
-            return datetime.strptime(text, fmt).date()
+            return datetime.strptime("-".join(match.groups()), fmt).date() if match else None
         except ValueError:
             continue
     return None
@@ -179,18 +191,23 @@ def _boxes(annotation: dict) -> Iterator[Box]:
             if len(points) == 4:
                 x1, y1, x2, y2 = points
                 if x1 <= x2 and y1 <= y2:
-                    yield Box(page=int(match[1]), x1=x1, y1=y1, x2=x2, y2=y2)
+                    yield Box(page=int(match[1]), x1=x1, y1=y1, x2=x2, y2=y2, wide=key == "region_norm")
                     break
 
 
+def _box(annotation: dict) -> Box | None:
+    return min(_boxes(annotation), key=lambda b: b.wide, default=None)
+
+
 def _row_box(annotations: dict) -> Box | None:
-    boxes = [box for field in annotations.values() for box in _boxes(_dict(field))]
+    boxes = sorted((b for field in annotations.values() for b in _boxes(_dict(field))), key=lambda b: b.wide)
     if not boxes:
         return None
-    page = boxes[0].page
-    same_page = [box for box in boxes if box.page == page]
+    page, wide = boxes[0].page, boxes[0].wide
+    same_page = [b for b in boxes if (b.page, b.wide) == (page, wide)]
     return Box(
         page=page,
+        wide=wide,
         x1=min(b.x1 for b in same_page),
         y1=min(b.y1 for b in same_page),
         x2=max(b.x2 for b in same_page),
@@ -217,7 +234,7 @@ class _Fields:
             value=value,
             raw=text and text[:200],
             confidence=score if value is not None and 0 <= score <= 1 else 0,
-            box=next(_boxes(annotation), None),
+            box=_box(annotation),
         )
 
 
