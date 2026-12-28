@@ -364,7 +364,7 @@ small {
 }
 
 .paper.ready .status {
-  font: 500 15px/1.5 var(--printed);
+  font-weight: 650;
 }
 
 .paper.failed .status {

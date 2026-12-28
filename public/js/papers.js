@@ -5,6 +5,8 @@ import { amount, lang, monthName, t } from "./i18n.js";
 import { picturesFrom } from "./pictures.js";
 
 const MOST = { payslip: 6, passbook: 1 };
+const PAGES = 3;
+const hasRoom = (paper) => paper && paper.pictures.length > 0 && paper.pictures.length < PAGES;
 const messageFor = (problem) => t(`error_${problem.code ?? "upstream"}`);
 
 function whatWasRead({ kind, reading }) {
@@ -44,26 +46,28 @@ export function papersScreen(state, { check, example, restart }) {
     draw();
   }
 
+  const blank = (kind) => ({ kind, pictures: [], status: "preparing", reading: null, error: null });
+
   async function add(kind, files) {
-    for (const file of files) {
-      const paper = { kind, pictures: [], status: "waiting", reading: null, error: null };
-      if (kind === "passbook") {
-        if (state.passbook?.pictures.length && !file.type.includes("pdf") && state.passbook.pictures.length < 3) {
-          await extend(state.passbook, file);
-          continue;
-        }
-        state.passbook = paper;
-      } else if (state.payslips.length < MOST.payslip) state.payslips.push(paper);
-      else break;
-      state.answers = {};
-      await extend(paper, file);
+    state.answers = {};
+    if (kind === "passbook") {
+      // More pictures are more pages of the same passbook.
+      state.passbook = hasRoom(state.passbook) ? state.passbook : blank(kind);
+      return prepare(state.passbook, files);
     }
+    const added = files.slice(0, MOST.payslip - state.payslips.length).map((file) => [blank(kind), file]);
+    state.payslips.push(...added.map(([paper]) => paper));
+    draw();
+    for (const [paper, file] of added) await prepare(paper, [file]);
   }
 
-  async function extend(paper, file) {
+  async function prepare(paper, files) {
+    Object.assign(paper, { status: "preparing", reading: null, error: null });
+    draw();
     try {
-      paper.pictures.push(...(await picturesFrom(file, { kind: paper.kind, askPassword })));
-      Object.assign(paper, { status: "waiting", reading: null, error: null });
+      for (const file of files) paper.pictures.push(...(await picturesFrom(file, { kind: paper.kind, askPassword })));
+      paper.pictures.splice(PAGES);
+      paper.status = "waiting";
     } catch (problem) {
       Object.assign(paper, { status: "failed", error: messageFor(problem) });
     }
@@ -83,7 +87,7 @@ export function papersScreen(state, { check, example, restart }) {
   }
 
   function item(paper) {
-    const status = { waiting: "", reading: t("reading"), ready: paper.reading && whatWasRead(paper), failed: paper.error }[paper.status];
+    const status = { preparing: "", waiting: "", reading: t("reading"), ready: paper.reading && whatWasRead(paper), failed: paper.error }[paper.status];
     return el("li", { class: `paper ${paper.status}` },
       el("span", { class: "thumb" }, paper.pictures.slice(0, 1).map((p) => el("img", { src: p.url, alt: "" }))),
       el("span", { class: "status", "aria-live": "polite" }, status,
@@ -94,7 +98,7 @@ export function papersScreen(state, { check, example, restart }) {
   function slip(kind, papers) {
     const input = el("input", { type: "file", accept: "image/*,application/pdf", multiple: true, id: `add-${kind}`, class: "file" });
     input.addEventListener("change", () => add(kind, [...input.files]));
-    const full = papers.length >= MOST[kind] && !(kind === "passbook" && papers[0].pictures.length < 3 && papers[0].status === "waiting");
+    const full = papers.length >= MOST[kind] && !(kind === "passbook" && hasRoom(papers[0]));
     const box = el("div", { class: "slip" },
       el("h2", {}, t(kind === "payslip" ? "payslips" : "passbook")),
       el("p", { class: "hint" }, t(kind === "payslip" ? "payslips_hint" : "passbook_hint")),
@@ -112,6 +116,7 @@ export function papersScreen(state, { check, example, restart }) {
     const papers = all();
     const both = state.payslips.length > 0 && state.passbook;
     if (!both) return el("p", { class: "hint" }, t("need_both"));
+    if (papers.some((p) => p.status === "preparing")) return el("button", { class: "first", disabled: true }, t("read_papers"));
     if (papers.some((p) => p.status === "reading")) return el("button", { class: "first", disabled: true }, t("reading"));
     if (papers.some((p) => p.status === "waiting"))
       return el("button", { class: "first", type: "button", on: { click: () => papers.filter((p) => p.status === "waiting").forEach(read) } }, t("read_papers"));

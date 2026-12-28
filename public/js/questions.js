@@ -70,7 +70,7 @@ export async function questionParts(question, papers, answers, again) {
   if (question.code === "look_for_row") {
     const month = papers.reply.result.months.find((m) => m.month === question.month);
     const set = (seen) => () => answer({ looked: { ...answers.looked, [question.month]: seen } });
-    return [...(await passbookAround(papers.passbook, month)), choices([t("no_line"), set("no_line")], [t("a_line"), set("line")])];
+    return [...(await passbookAround(papers.passbook, month, true)), choices([t("no_line"), set("no_line")], [t("a_line"), set("line")])];
   }
   const date = el("input", { type: "date", max: today(), id: "typed" });
   const send = (event) => {

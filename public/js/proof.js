@@ -75,14 +75,16 @@ async function strip(paper, rows, marks, room) {
   return el("div", { class: "strip" }, pieces);
 }
 
-/** The passbook around a month, with a pencil line where a missing row would be. */
-export async function passbookAround(paper, result) {
+/** The passbook around a month, with a pencil line where its row would be. While we are
+ * still asking the person to look, the line only names the month. */
+export async function passbookAround(paper, result, asking = false) {
   const rows = paper.reading.rows;
   const before = rows[result.row_before];
   const after = rows[result.row_after];
   const near = [before, after].filter((r) => r?.box);
   if (!near.length) return [el("p", { class: "aside" }, t("whole_page")), await placeOf(paper, null)];
-  const line = () => el("p", { class: "no-line" }, el("span", {}, t("no_line_for", { month: monthName(result.month) })));
+  const label = asking ? `${monthName(result.month)}?` : t("no_line_for", { month: monthName(result.month) });
+  const line = () => el("p", { class: "no-line" }, el("span", {}, label));
   const months = near.map(monthOf).filter(Boolean);
   const height = near[0].box.y2 - near[0].box.y1;
   const together = near.length === 2 && before.box.page === after.box.page && after.box.y1 > before.box.y1;

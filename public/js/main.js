@@ -198,4 +198,14 @@ const [health, examples] = await Promise.all([
 ]);
 Object.assign(state, { live: health.live, examples });
 allowLive(health.live);
-start();
+
+// A link such as /?lang=kn-IN&example=savitha opens that example.
+const link = new URLSearchParams(location.search);
+const linked = examples.find((entry) => entry.id === link.get("example"));
+if (linked) {
+  await useLanguage(languageOf(link.get("lang")).code);
+  drawTools();
+  example(linked);
+} else {
+  start();
+}
