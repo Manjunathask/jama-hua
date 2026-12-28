@@ -9,7 +9,6 @@ import os
 import re
 import time
 import unicodedata
-from collections import OrderedDict
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
@@ -48,7 +47,6 @@ MAX_BODY = 4_200_000
 MAX_SOUND = 2_000_000
 PAPER_LIFE = HOUR
 RESULT_LIFE = 12 * HOUR
-SPEECH_KEPT = 64
 
 STATUS = {
     "bad_request": 400,
@@ -71,7 +69,6 @@ sarvam = Sarvam(api_key=settings.api_key) if settings.api_key else None
 reads_by_visitor = Limiter(settings.reads_per_hour, HOUR)
 reads_by_all = Limiter(settings.reads_per_day_for_everyone, DAY)
 small_calls = Limiter(60, HOUR)
-spoken: OrderedDict[tuple[str, str], bytes] = OrderedDict()
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -212,13 +209,8 @@ async def run_check(request: CheckRequest) -> CheckReply:
 async def speech(request: Request, wanted: SpeechRequest):
     if not signer.check_line(wanted.text, wanted.lang, wanted.sig):
         raise Refused("bad_signature")
-    key = (wanted.lang, wanted.text)
-    if key not in spoken:
-        spend(small_calls, visitor(request))
-        spoken[key] = await service().speak(wanted.text, wanted.lang)
-        if len(spoken) > SPEECH_KEPT:
-            spoken.popitem(last=False)
-    return Response(spoken[key], media_type="audio/mpeg")
+    spend(small_calls, visitor(request))
+    return Response(await service().speak(wanted.text, wanted.lang), media_type="audio/mpeg")
 
 
 async def sound_of(audio: UploadFile) -> tuple[bytes, str]:

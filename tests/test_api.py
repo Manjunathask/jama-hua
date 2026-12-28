@@ -54,7 +54,6 @@ def fake(monkeypatch):
     monkeypatch.setattr(main, "reads_by_visitor", Limiter(3, HOUR))
     monkeypatch.setattr(main, "reads_by_all", Limiter(100, DAY))
     monkeypatch.setattr(main, "small_calls", Limiter(100, HOUR))
-    main.spoken.clear()
     return fake
 
 
@@ -106,7 +105,6 @@ def test_speech_only_speaks_what_we_signed(web, fake):
     wanted = {"text": line["text"], "lang": line["lang"], "sig": line["sig"]}
     first = web.post("/api/speech", json=wanted)
     assert (first.status_code, first.content, first.headers["content-type"]) == (200, b"ID3sound", "audio/mpeg")
-    web.post("/api/speech", json=wanted)
     assert fake.calls.count(("speak", "en-IN")) == 1
 
     changed = web.post("/api/speech", json={**wanted, "text": "Read my advert"})

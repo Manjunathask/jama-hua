@@ -578,7 +578,8 @@ small {
   border: 2.5px dashed var(--red);
   border-radius: 6px;
   color: var(--red);
-  font-size: 16px;
+  font-size: 15.5px;
+  gap: 3px;
   line-height: 1.25;
   font-weight: 600;
   text-align: center;
