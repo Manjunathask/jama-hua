@@ -4,8 +4,8 @@ These were written before the engine. If one fails, the engine is wrong, not the
 """
 
 import pytest
-from app.engine import check
 
+from app.engine import check
 from tests.build import (
     AUG,
     AUG_LATE,
@@ -225,6 +225,26 @@ def test_another_name_when_no_uan_is_printed():
 def test_the_same_name_written_differently(name):
     r = check(ask([slip("2026-07", 1800, uan=None)], book([JUL], name=name, uan=None)))
     assert r.verdict == "all_arrived"
+
+
+def test_the_same_uan_settles_who_it_is():
+    r = check(ask(slips("07"), book([JUL], name="S. Ravikumar")))
+    assert r.verdict == "all_arrived"
+
+
+@pytest.mark.parametrize(
+    "payslip, passbook",
+    [("Savitha R", "SAVITA R"), ("Lakshmi N", "Laxmi N"), ("Manjunath K", "MANJUNATHA K"), ("Geetha", "Gita")],
+)
+def test_one_name_spelled_two_ways(payslip, passbook):
+    r = check(ask([slip("2026-07", 1800, name=payslip, uan=None)], book([JUL], name=passbook, uan=None)))
+    assert r.verdict == "all_arrived"
+
+
+@pytest.mark.parametrize("passbook", ["Kavitha R", "Sunitha R", "Savitha M"])
+def test_names_that_only_look_alike(passbook):
+    r = check(ask([slip("2026-07", 1800, name="Savitha R", uan=None)], book([JUL], name=passbook, uan=None)))
+    assert r.reasons == ["different_person"]
 
 
 def test_another_account_with_the_same_company_cannot_be_overridden():
