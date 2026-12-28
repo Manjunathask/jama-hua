@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Jama Hua? Did your PF reach your passbook?</title>
+    <meta name="description" content="Show your payslips and your PF passbook. Hear, in your own language, which months arrived and which did not." />
+    <meta name="theme-color" content="#e6efe7" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400..800&family=Martian+Mono:wght@400..600&display=swap" />
+    <link rel="stylesheet" href="/css/app.css" />
+    <script type="module" src="/js/main.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" class="defs" aria-hidden="true">
+      <filter id="ink" x="-6%" y="-10%" width="112%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="7" result="wobble" />
+        <feDisplacementMap in="SourceGraphic" in2="wobble" scale="3" result="edge" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="3" seed="3" />
+        <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -5 3.45" result="gaps" />
+        <feComposite in="edge" in2="gaps" operator="in" />
+      </filter>
+    </svg>
+    <header class="bar">
+      <button class="brand" id="home">Jama Hua?</button>
+      <div class="tools" id="tools"></div>
+    </header>
+    <main id="screen" tabindex="-1"></main>
+    <audio id="voice" playsinline></audio>
+    <noscript><p class="noscript">This app needs JavaScript.</p></noscript>
+  </body>
+</html>
