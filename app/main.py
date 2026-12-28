@@ -63,6 +63,7 @@ STATUS = {
 }
 
 log = logging.getLogger("jama-hua")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # it would log the job number of every paper
 settings = config.load()
 signer = Signer(secret_from(settings.api_key))
 sarvam = Sarvam(api_key=settings.api_key) if settings.api_key else None
