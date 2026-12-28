@@ -2,6 +2,8 @@
 
 **Your payslip shows what was cut for PF. Jama Hua? checks what reached your PF passbook, tells you in your own language, and helps you ask about anything that is not there.**
 
+**Try it: [jama-hua.vercel.app](https://jama-hua.vercel.app)** · [Savitha's example in Kannada](https://jama-hua.vercel.app/?lang=kn-IN&example=savitha) · [in Hindi](https://jama-hua.vercel.app/?lang=hi-IN&example=savitha) · [in English](https://jama-hua.vercel.app/?lang=en-IN&example=savitha)
+
 *"Jama hua?" means "Was it deposited?"* Made for the Sarvam Year-End Hackathon 2026, track Save More Money.
 
 ![Four months from a payslip. July, August and October are stamped as deposited, August with the note "came late". September has an empty red box. Beside it: "I could not find the money for September in this passbook."](docs/pictures/answer.png)
