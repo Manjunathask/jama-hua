@@ -70,6 +70,5 @@
   "answer_get_passbook": "Send Hi to EPFO on WhatsApp, from the phone number linked to your PF. Then choose the passbook. You can also download it from the EPFO passbook website.",
   "answer_write_letter": "Here is the message for your office. Please read it before you send it.",
   "answer_write_letter_none": "There is nothing to write about, because I did not find a missing month.",
-  "answer_do_not_know": "These two papers do not tell me that. EPFO can help you on 14470.",
-  "answer_not_heard": "I did not hear that well. Please ask again."
+  "answer_do_not_know": "These two papers do not tell me that. EPFO can help you on 14470."
 }

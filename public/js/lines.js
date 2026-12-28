@@ -1,6 +1,6 @@
-// Finds the place of each passbook row. Sarvam reads every row but gives one box for the
-// whole table, so the lines are found here: from the words inside a PDF, or from the ink
-// in a photo. This only decides what the proof shows, never what the answer is.
+// Finds the place of each passbook row. Sarvam reads every row, but mostly gives one wide box
+// for the whole table. So the lines are found here: from the words inside a PDF, or from the
+// ink in a photo. This only decides what the proof shows, never what the answer is.
 import { el } from "./dom.js";
 
 const ACROSS = 900; // pixels, enough to tell the lines of a table apart
@@ -9,35 +9,47 @@ const found = new WeakMap();
 const squash = (text) => (text ?? "").replace(/\s+/g, "").toLowerCase();
 const range = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
 
+const middle = (box) => (box.y1 + box.y2) / 2;
+const median = (numbers) => [...numbers].sort((a, b) => a - b)[Math.floor(numbers.length / 2)];
+const around = (boxes) => ({
+  x1: Math.min(...boxes.map((b) => b.x1)),
+  x2: Math.max(...boxes.map((b) => b.x2)),
+  y1: Math.min(...boxes.map((b) => b.y1)),
+  y2: Math.max(...boxes.map((b) => b.y2)),
+});
+
 // --- A PDF knows its own words ---
 
 function fromWords(words, rows) {
-  const places = rows.map((row) => {
-    const date = squash(row.credited_on.raw);
-    const label = squash(row.wage_month.raw ?? row.due_month.raw);
-    if (!date || !label) return null;
-    const lines = words
-      .filter((word) => squash(word.text).includes(date))
-      .map((word) => words.filter((w) => Math.abs(w.y1 + w.y2 - word.y1 - word.y2) < word.y2 - word.y1))
-      .filter((line) => line.some((w) => squash(w.text).includes(label)));
-    if (lines.length !== 1) return null;
-    const [line] = lines;
-    const holds = (text) => line.find((w) => squash(w.text).includes(text));
-    const amount = (w) => Math.round(Number(w.text.replace(/[^\d.]/g, "")));
-    const tall = Math.max(...line.map((w) => w.y2 - w.y1));
+  const holds = (word, text) => squash(word.text).includes(text);
+  const near = (word, reach) => words.filter((other) => Math.abs(middle(other) - middle(word)) < reach);
+  const dayOf = (row) => squash(row.credited_on.raw).slice(0, 5);
+  // One word names each row: its month, or else its date.
+  const names = rows.map((row) => {
+    const label = squash(row.wage_month.raw ?? row.credited_on.raw);
+    const matches = words.filter((word) =>
+      label && holds(word, label) && near(word, (word.y2 - word.y1) * 1.5).some((other) => holds(other, dayOf(row))));
+    return matches.length === 1 ? matches[0] : null;
+  });
+  if (!names.length || !names.every(Boolean)) return null;
+  // Cells can wrap, so a row is every word nearer to its own name than to the next one.
+  const heights = names.map(middle).sort((a, b) => a - b);
+  const apart = median(heights.slice(1).map((y, i) => y - heights[i])) ?? (names[0].y2 - names[0].y1) * 3;
+  return rows.map((row, i) => {
+    const line = near(names[i], apart / 2);
+    const day = line.find((word) => holds(word, dayOf(row)));
+    const cell = (word) => around(line.filter((other) => other.x1 < word.x2 && other.x2 > word.x1));
+    const amount = (word) => Math.round(Number(word.text.replace(/[^\d.]/g, "")));
+    const label = row.wage_month.raw ? names[i] : line.find((word) => holds(word, "due"));
+    const all = around(line);
+    const more = (names[i].y2 - names[i].y1) / 2;
     return {
-      row: {
-        x1: Math.min(...line.map((w) => w.x1)),
-        x2: Math.max(...line.map((w) => w.x2)),
-        y1: Math.min(...line.map((w) => w.y1)) - tall / 2,
-        y2: Math.max(...line.map((w) => w.y2)) + tall / 2,
-      },
-      month: holds(label),
-      date: holds(date),
-      share: line.filter((w) => w.x1 > holds(date).x2).find((w) => amount(w) === row.employee_share.value),
+      row: { ...all, y1: all.y1 - more, y2: all.y2 + more },
+      month: label && cell(label),
+      date: cell(day),
+      share: line.find((word) => word.x1 > day.x2 && amount(word) === row.employee_share.value),
     };
   });
-  return places.every(Boolean) ? places : null;
 }
 
 // --- A photo only has ink ---
@@ -193,32 +205,51 @@ async function fromInk(picture, area, rows) {
       y2: area.y1 + (Math.max(...edges) / page.h) * (area.y2 - area.y1),
     };
   };
-  const usual = lines.map((l) => l.cells.length).sort((a, b) => a - b)[Math.floor(lines.length / 2)];
+  const usual = median(lines.map((line) => line.cells.length));
   return lines.map((line, i) => {
     const place = { row: toBox({ x1: 0, x2: page.w }, line, 6) };
+    if (usual < 6 || line.cells.length !== usual) return place;
     // The official layout starts with the month and date, and ends with the three shares.
-    if (usual < 6 || line.cells.length !== usual || !rows[i].wage_month.raw) return place;
-    return {
-      ...place,
-      month: toBox(line.cells[0], line),
-      date: toBox(line.cells[1], line),
-      share: toBox(line.cells.at(-3), line),
-    };
+    // An older one has no month column. Its third cell names the month the money was due.
+    const [first, second, third] = line.cells;
+    const [month, date] = rows[i].wage_month.raw ? [first, second] : [third, first];
+    return { ...place, month: toBox(month, line), date: toBox(date, line), share: toBox(line.cells.at(-3), line) };
   });
 }
 
-// ---
+// --- What Sarvam did place exactly ---
+
+const exact = (box) => (box && !box.wide ? box : null);
+
+function fromReading(row) {
+  const box = exact(row.box);
+  if (!box) return null;
+  const more = (box.y2 - box.y1) / 2;
+  return {
+    row: { ...box, y1: box.y1 - more, y2: box.y2 + more },
+    month: exact(row.wage_month.box) ?? exact(row.due_month.box),
+    date: exact(row.credited_on.box),
+    share: exact(row.employee_share.box),
+  };
+}
+
+function agrees({ row: line }, row) {
+  const box = exact(row.box);
+  return !box || (middle(box) > line.y1 && middle(box) < line.y2);
+}
+
+const tableAround = (rows) =>
+  rows.flatMap((r) => [r.box, r.employee_share.box, r.wage_month.box]).find((box) => box?.wide);
 
 async function find({ reading, pictures }) {
-  const places = reading.rows.map((row) =>
-    row.box && !row.box.wide
-      ? { page: row.box.page, row: row.box, month: row.wage_month.box ?? row.due_month.box, date: row.credited_on.box, share: row.employee_share.box }
-      : null);
+  const places = reading.rows.map(() => null);
   for (const [i, picture] of pictures.entries()) {
-    const missing = reading.rows.filter((row, n) => !places[n] && row.kind === "contribution" && row.box?.page === i + 1);
-    if (!missing.length) continue;
-    const here = (picture.words && fromWords(picture.words, missing)) || (await fromInk(picture, missing[0].box, missing));
-    here?.forEach((place, n) => (places[reading.rows.indexOf(missing[n])] = { page: i + 1, ...place }));
+    const rows = reading.rows.filter((row) => row.kind === "contribution" && row.box?.page === i + 1);
+    const table = tableAround(rows);
+    let lines = picture.words && fromWords(picture.words, rows);
+    lines ||= table && (await fromInk(picture, table, rows));
+    if (!lines?.every((place, n) => agrees(place, rows[n]))) lines = rows.map(fromReading);
+    lines.forEach((place, n) => (places[reading.rows.indexOf(rows[n])] = place && { page: i + 1, ...place }));
   }
   return places;
 }

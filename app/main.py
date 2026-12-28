@@ -41,7 +41,7 @@ from app.schemas import (
     SpeechRequest,
 )
 from app.signing import BadSignature, Expired, Signer, secret_from
-from app.words import lines_for, say
+from app.words import lines_for
 
 MAX_BODY = 4_200_000
 MAX_SOUND = 2_000_000
@@ -230,17 +230,14 @@ async def ask(
     intent: Annotated[Intent | None, Form()] = None,
 ) -> AskReply:
     result = open_result(token)
-    heard, sure = "", 1.0
+    heard, sure, month = "", 1.0, None
     if intent is None:
         if audio is None:
             raise Refused("bad_request")
         spend(small_calls, visitor(request))
         heard = await service().hear(*await sound_of(audio), lang)
-        intent, sure = await service().choose(heard, asking.INSTRUCTIONS, asking.OPTIONS)
-    if sure < asking.UNSURE_BELOW:
-        lines = [("answer_not_heard", say(lang, "answer_not_heard"))]
-        return AskReply(heard=heard, intent="other", confidence=sure, lines=signed(lines, lang))
-    lines, open_letter = asking.answer(intent, result, lang)
+        intent, sure, month = asking.understand(await service().decide(heard, asking.questions(result)))
+    lines, open_letter = asking.answer(intent, result, lang, month)
     return AskReply(heard=heard, intent=intent, confidence=sure, lines=signed(lines, lang), open_letter=open_letter)
 
 

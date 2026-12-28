@@ -19,7 +19,7 @@ class FakeSarvam:
     def __init__(self):
         self.calls = []
         self.reading = None
-        self.choice = ("what_now", 0.93)
+        self.odds = {"intent": {"what_now": 0.93, "repeat": 0.07}}
         self.translated = lambda text: "ಕನ್ನಡ: " + text
 
     async def start_reading(self, kind, pictures):
@@ -35,8 +35,8 @@ class FakeSarvam:
         self.calls.append(("hear", mime, english))
         return "What should I do now?" if english else "ಈಗ ಏನು ಮಾಡಬೇಕು?"
 
-    async def choose(self, state, instructions, options):
-        return self.choice
+    async def decide(self, state, questions):
+        return self.odds
 
     async def translate(self, text, target_lang):
         return self.translated(text)
@@ -181,12 +181,23 @@ def test_asking_by_voice(web):
     assert reply["lines"][0]["sig"]
 
 
-def test_an_unsure_question_is_asked_again(web, fake):
-    fake.choice = ("write_letter", 0.41)
+def test_an_unsure_guess_is_not_acted_on(web, fake):
+    fake.odds = {"intent": {"write_letter": 0.39, "repeat": 0.31, "what_now": 0.3}}
     token = checked(web)["token"]
     reply = web.post("/api/ask", data={"token": token, "lang": "en-IN"}, files={"audio": ("q.mp4", b"x", "audio/mp4")})
-    assert reply.json()["lines"][0]["id"] == "answer_not_heard"
+    assert reply.json()["lines"][0]["id"] == "answer_do_not_know"
     assert reply.json()["open_letter"] is False
+
+
+def test_asking_about_one_month_by_voice(web, fake):
+    fake.odds = {
+        "intent": {"which_months": 0.9},
+        "month": {"2026-08": 0.95, "none": 0.05},
+        "names_month": {"yes": 0.98},
+    }
+    token = checked(web)["token"]
+    reply = web.post("/api/ask", data={"token": token, "lang": "en-IN"}, files={"audio": ("q.mp4", b"x", "audio/mp4")})
+    assert [line["text"] for line in reply.json()["lines"]] == ["The money for August came late, on 12 October."]
 
 
 def test_a_letter_needs_a_result_we_signed(web):

@@ -404,6 +404,7 @@ small {
 
 .file {
   position: absolute;
+  width: 1px;
   opacity: 0;
   pointer-events: none;
 }

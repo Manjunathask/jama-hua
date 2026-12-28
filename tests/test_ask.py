@@ -2,7 +2,7 @@ from typing import get_args
 
 import pytest
 
-from app.ask import INSTRUCTIONS, OPTIONS, UNSURE_BELOW, answer
+from app.ask import OPTIONS, answer, questions, understand
 from app.engine import check
 from app.schemas import CheckResult, Intent, MonthResult, Question, Target, Totals, Verdict
 from app.words import lines_for, say
@@ -22,11 +22,55 @@ def problem() -> CheckResult:
     )
 
 
+def test_prism_is_asked_what_and_which_month():
+    asked = questions(problem())
+    assert asked["intent"]["criteria"] == OPTIONS
+    months = {"2026-08": "August", "2026-09": "September", "2026-10": "October", "2026-11": "November"}
+    assert asked["month"]["criteria"] == months | {"none": "They name no month"}
+    assert set(questions(CheckResult(verdict="cannot_tell"))) == {"intent"}
+
+
+@pytest.mark.parametrize(
+    ("intent", "month", "names_month", "expected"),
+    [
+        ({"which_months": 0.7, "why_missing": 0.3}, {"2026-08": 0.9, "none": 0.1}, 0.9, ("which_months", "2026-08")),
+        ({"which_months": 0.7, "why_missing": 0.3}, {"2026-08": 0.9, "none": 0.1}, 0.4, ("which_months", None)),
+        ({"which_months": 0.7, "why_missing": 0.3}, {"2026-08": 0.4, "none": 0.3}, 0.9, ("which_months", None)),
+        ({"which_months": 0.7, "why_missing": 0.3}, {"2026-08": 0.1, "none": 0.9}, 0.9, ("which_months", None)),
+        ({"other:take_out": 0.3, "other:balance": 0.3, "how_much": 0.4}, {"none": 1}, 0, ("other", None)),
+        ({"repeat": 0.39, "how_much": 0.31, "what_now": 0.3}, {"2026-08": 1}, 1, ("other", None)),
+    ],
+)
+def test_understanding(intent: dict, month: dict, names_month: float, expected: tuple) -> None:
+    """An unsure guess is not used. Neither is a month that was not clearly named."""
+    understood, _, named = understand({"intent": intent, "month": month, "names_month": {"yes": names_month}})
+    assert (understood, named) == expected
+
+
+def test_a_question_about_one_month():
+    def keys(intent: Intent, month: str) -> list[str]:
+        lines, opened = answer(intent, problem(), "en-IN", month)
+        assert not opened and all("September" not in text or month == "2026-09" for _, text in lines)
+        return [key for key, _ in lines]
+
+    assert keys("which_months", "2026-08") == ["late_many"]
+    assert keys("came_late", "2026-08") == ["late_many"]
+    assert keys("how_much", "2026-09") == ["missing", "missing_amount_one"]
+    assert keys("which_months", "2026-10") == ["short"]
+    assert keys("why_missing", "2026-09") == ["answer_why_missing"]
+    assert keys("why_missing", "2026-08") == ["late_many"]
+
+
+def test_one_month_of_an_unsettled_check_is_not_answered():
+    result = problem().model_copy(update={"verdict": "cannot_tell", "reasons": ["rows_do_not_add_up"]})
+    lines, _ = answer("which_months", result, "en-IN", "2026-08")
+    assert [key for key, _ in lines] == ["cannot_tell", "rows_do_not_add_up"]
+
+
 def test_all_intents_have_an_option_and_an_answer():
-    assert set(OPTIONS) == set(get_args(Intent))
-    assert INSTRUCTIONS and all(OPTIONS.values())
-    assert UNSURE_BELOW == 0.60
-    for intent in OPTIONS:
+    assert {option.partition(":")[0] for option in OPTIONS} == set(get_args(Intent))
+    assert all(OPTIONS.values())
+    for intent in get_args(Intent):
         lines, opened = answer(intent, problem(), "en-IN")
         assert lines and all(text and "{" not in text for _, text in lines)
         assert opened == (intent == "write_letter")
@@ -38,7 +82,7 @@ def test_repeat_and_details_use_original_sentences():
     assert answer("repeat", result, "en-IN") == (lines, False)
     for intent, keys in [
         ("which_months", ["missing", "short"]),
-        ("how_much", ["missing_amount_one", "short"]),
+        ("how_much", ["missing", "missing_amount_one", "short"]),
         ("came_late", ["late_many"]),
     ]:
         assert answer(intent, result, "en-IN") == ([(key, dict(lines)[key]) for key in keys], False)
@@ -71,7 +115,7 @@ def test_repeat_confirm_amount_from_result_without_original_papers():
 def test_unknown_amount_never_means_nothing_is_missing():
     result = CheckResult(verdict="missing", months=[MonthResult(month="2026-09", state="missing")])
     lines, opened = answer("how_much", result, "en-IN")
-    assert lines == [("answer_do_not_know", say("en-IN", "answer_do_not_know"))]
+    assert lines == [("missing", say("en-IN", "missing", months="September"))]
     assert not opened
 
 

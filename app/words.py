@@ -178,7 +178,7 @@ def _differences(lang: Lang, groups: dict[str, list[MonthResult]], names: dict[s
     return lines
 
 
-def _month_lines(result: CheckResult) -> list[Sentence]:
+def month_lines(result: CheckResult) -> list[Sentence]:
     lang = result.lang
     with_year = spans_years(result.months)
     groups: dict[str, list[MonthResult]] = {}
@@ -237,13 +237,13 @@ def lines_for(result: CheckResult, papers: Papers = None) -> list[Sentence]:
     if result.verdict == "nothing_to_check":
         return [_line(lang, "nothing_to_check")]
     if result.verdict not in {"missing", "short"}:
-        return _month_lines(result)
+        return month_lines(result)
 
     lines = []
     count = result.totals.months_checked
     if count:
         lines.append(_line(lang, "checked_one" if count == 1 else "checked_many", count=count))
-    lines.extend(_month_lines(result))
+    lines.extend(month_lines(result))
     adverse = [m for m in result.months if m.month and m.state in {"missing", "short"}]
     if adverse:
         fresh = any(m.proof == "your_date" for m in adverse)

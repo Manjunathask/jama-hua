@@ -1,7 +1,7 @@
 // Adding papers, reading them, and the examples for people who have none with them.
 import * as api from "./api.js";
 import { el, icon } from "./dom.js";
-import { amount, lang, monthName, t } from "./i18n.js";
+import { amount, monthName, t } from "./i18n.js";
 import { picturesFrom } from "./pictures.js";
 
 const MOST = { payslip: 6, passbook: 1 };

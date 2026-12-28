@@ -64,6 +64,16 @@ def _chunks(text: str) -> Iterator[str]:
         yield text
 
 
+def _odds(question: dict, answer: Any) -> dict[str, float]:
+    if question["type"] == "noul":
+        odds = {"yes": float(answer.noul), "no": 1 - float(answer.noul)}
+    else:
+        odds = {option: float(answer.probabilities[option]) for option in question["criteria"]}
+    if not all(0 <= chance <= 1 for chance in odds.values()):
+        raise ValueError
+    return odds
+
+
 class Sarvam:
     def __init__(self, api_key: str | None = None, client: AsyncSarvamAI | None = None) -> None:
         self.client = client or AsyncSarvamAI(api_subscription_key=api_key or "", timeout=25)
@@ -112,22 +122,13 @@ class Sarvam:
             raise SarvamProblem("could_not_hear")
         return heard
 
-    async def choose(self, state: str | dict, instructions: str, options: dict[str, str]) -> tuple[str, float]:
-        response = await _call(
-            self.client.decisions.create,
-            model="sarvam-prism",
-            state=state,
-            questions={"intent": {"type": "choice", "instructions": instructions, "criteria": options}},
-        )
+    async def decide(self, state: str, questions: dict[str, dict]) -> dict[str, dict[str, float]]:
+        """How likely Prism finds each option of each question."""
+        response = await _call(self.client.decisions.create, model="sarvam-prism", state=state, questions=questions)
         try:
-            answer = response.answers["intent"]
-            choice = answer.choice
-            probability = float(answer.probabilities[choice])
+            return {name: _odds(question, response.answers[name]) for name, question in questions.items()}
         except (AttributeError, KeyError, TypeError, ValueError):
             raise SarvamProblem("upstream") from None
-        if choice not in options or not 0 <= probability <= 1:
-            raise SarvamProblem("upstream")
-        return choice, probability
 
     async def translate(self, text: str, target_lang: Lang) -> str:
         translated = []

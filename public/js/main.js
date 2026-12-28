@@ -6,6 +6,7 @@ import { el, icon, stillness, wait } from "./dom.js";
 import { lang, t, useLanguage } from "./i18n.js";
 import { LANGUAGES, languageOf } from "./languages.js";
 import { openLetter } from "./letter.js";
+import { placesOf } from "./lines.js";
 import { papersScreen } from "./papers.js";
 import { openProof } from "./proof.js";
 import { questionParts } from "./questions.js";
@@ -143,6 +144,7 @@ async function answer() {
   if (!side.isConnected) return;
   side.classList.remove("later");
   say(lines, follow);
+  placesOf(state.passbook); // so that the proof opens at once
 }
 
 // --- Asking about it ------------------------------------------------------------------

@@ -1,12 +1,12 @@
 // Both papers side by side, cropped around the place that matters.
 import { el, icon } from "./dom.js";
-import { monthName, t } from "./i18n.js";
+import { amount, monthName, t } from "./i18n.js";
 import { placesOf } from "./lines.js";
 
 const YELLOW = "#ffe169";
 const clamp = (n) => Math.min(1, Math.max(0, n));
 
-async function crop(picture, area, marks) {
+async function crop(picture, area, marks, spill = 6) {
   const image = new Image();
   image.src = picture.url;
   await image.decode();
@@ -20,7 +20,7 @@ async function crop(picture, area, marks) {
   paper.globalCompositeOperation = "multiply";
   paper.fillStyle = YELLOW;
   for (const m of marks) {
-    paper.fillRect(m.x1 * w - x - 6, m.y1 * h - y - 4, (m.x2 - m.x1) * w + 12, (m.y2 - m.y1) * h + 8);
+    paper.fillRect(m.x1 * w - x - spill, m.y1 * h - y - 4, (m.x2 - m.x1) * w + spill * 2, (m.y2 - m.y1) * h + 8);
   }
   return canvas;
 }
@@ -33,6 +33,7 @@ const around = (boxes, by) => ({
 });
 
 const WHOLE = { x1: 0, y1: 0, x2: 1, y2: 1 };
+const LOOSE = 18; // Sarvam's box around a value can cut off its first digit
 
 /** A value on a paper with enough around it to read its label. */
 export async function placeOf(paper, box) {
@@ -40,19 +41,22 @@ export async function placeOf(paper, box) {
   if (!box) return crop(picture, WHOLE, []);
   if (box.wide) return crop(picture, around([box], { left: 0.01, right: 0.01, up: 0.01, down: 0.01 }), []);
   const height = box.y2 - box.y1;
-  return crop(picture, around([box], { left: 0.4, right: 0.05, up: height * 1.5, down: height * 1.5 }), [box]);
+  return crop(picture, around([box], { left: 0.4, right: 0.05, up: height * 1.5, down: height * 1.5 }), [box], LOOSE);
 }
 
-const unmarked = async (paper, box) => [el("p", { class: "aside" }, t("whole_page")), await placeOf(paper, box)];
+const unmarked = async (paper, box, words = t("whole_page")) => [el("p", { class: "aside" }, words), await placeOf(paper, box)];
 
 async function payslipSide(paper) {
   const { wage_month: month, pf_cut: cut } = paper.reading;
-  if (!cut.box || cut.box.wide) return unmarked(paper, cut.box);
+  if (!cut.box || cut.box.wide) {
+    const read = { month: monthName(month.value, { month: "long", year: "numeric" }), amount: amount(cut.value) };
+    return unmarked(paper, cut.box, t("read_payslip", read));
+  }
   const shown = [];
   if (month.box && !month.box.wide) {
     const height = month.box.y2 - month.box.y1;
     const top = around([month.box], { left: 0.4, right: 0.05, up: height * 0.6, down: height * 0.6 });
-    shown.push(await crop(paper.pictures[month.box.page - 1], top, [month.box]));
+    shown.push(await crop(paper.pictures[month.box.page - 1], top, [month.box], LOOSE));
   }
   shown.push(await placeOf(paper, cut.box));
   return shown;

@@ -111,18 +111,31 @@ async def test_silence(api: Sarvam, replies: Replies) -> None:
         await api.hear(b"quiet", "audio/webm", "en-IN")
 
 
-async def test_choice_uses_probability(api: Sarvam, replies: Replies) -> None:
-    options = {"repeat": "Say it again", "other": "Anything else"}
-    answer = {"type": "choice", "choice": "repeat", "confidence": 0.5, "probabilities": {"repeat": 0.75, "other": 0.25}}
-    replies.send(
-        {"model": "sarvam-prism", "answers": {"intent": answer}, "usage": {"input_tokens": 40, "output_tokens": 0}}
-    )
-    assert await api.choose("Again please", "Which request?", options) == ("repeat", 0.75)
-    assert json.loads(replies.requests[0].content) == {
-        "model": "sarvam-prism",
-        "state": "Again please",
-        "questions": {"intent": {"type": "choice", "instructions": "Which request?", "criteria": options}},
+async def test_decide_gives_the_odds_of_every_option(api: Sarvam, replies: Replies) -> None:
+    asked = {
+        "intent": {
+            "type": "choice",
+            "instructions": "Which request?",
+            "criteria": {"repeat": "Say it", "other": "Else"},
+        },
+        "names_month": {"type": "noul", "instructions": "A month?"},
     }
+    choice = {"type": "choice", "choice": "repeat", "confidence": 0.5, "probabilities": {"repeat": 0.75, "other": 0.25}}
+    answers = {"intent": choice, "names_month": {"type": "noul", "noul": 0.25}}
+    usage = {"input_tokens": 40, "output_tokens": 0}
+    replies.send({"model": "sarvam-prism", "answers": answers, "usage": usage})
+    assert await api.decide("Again please", asked) == {
+        "intent": {"repeat": 0.75, "other": 0.25},
+        "names_month": {"yes": 0.25, "no": 0.75},
+    }
+    sent = json.loads(replies.requests[0].content)
+    assert sent == {"model": "sarvam-prism", "state": "Again please", "questions": asked}
+
+
+async def test_an_answer_with_a_missing_question_is_refused(api: Sarvam, replies: Replies) -> None:
+    replies.send({"model": "sarvam-prism", "answers": {}, "usage": {"input_tokens": 40, "output_tokens": 0}})
+    with pytest.raises(SarvamProblem, match="^upstream$"):
+        await api.decide("Again", {"names_month": {"type": "noul", "instructions": "A month?"}})
 
 
 async def test_translate_by_sentence(api: Sarvam, replies: Replies) -> None:
