@@ -78,7 +78,7 @@ How mistakes are caught:
 | Bank statements in 17 made-up layouts, printed as 29 PDFs | All 3,264 payments right. With a row missing or a digit changed, all refused |
 | Amounts spoken by the voice and heard again, in three languages | All right |
 | Rules for the page, the tax and the statement | 167 tests, among them 16 worked tax cases and eleven made-up people |
-| Server | 455 tests |
+| Server | 456 tests |
 
 Another model, GPT-6.3 Astra, reviewed the plan before the first line of code and the finished app after it. It found 20 problems. The worst: card dues were promised to end that never would, and a late tax return showed a refund where money was due. All of them led to a change and a test.
 
