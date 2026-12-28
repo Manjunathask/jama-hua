@@ -1,12 +1,14 @@
 // The page: what comes in and goes out, what there is, and what to do next.
 import { el, icon } from "../../js/dom.js";
+import { everyMonth } from "../calendar.js";
 import { FACTS } from "../facts.js";
 import { button, inline, link, pen, question, reader, row, stuck } from "../parts.js";
 import { makePlan } from "../plan.js";
+import { gained, note as remember, timeToLook } from "../progress.js";
 import { line } from "../say.js";
-import { explain, remind, shown } from "../steps.js";
+import { explain, remind as reminderText, shown } from "../steps.js";
 import { book, giveBack, isExample, put, putMe, today } from "../store.js";
-import { dateName, months, number, pageDate, rupees, t } from "../words.js";
+import { dateName, monthName, months, number, pageDate, rupees, t } from "../words.js";
 
 const MONTHLY = ["comes_in", "own_costs", "sent_home", "emi", "already_saving"];
 const LYING = ["in_savings", "in_deposits", "invested", "card"];
@@ -37,8 +39,12 @@ export function page({ go, redraw }) {
   // Lines nobody has filled in stay away until their question comes up.
   const known = (keys) => keys.filter((key) => me[key] != null && !(me[key] === 0 && key !== "in_savings")).map((key) => sum(key, key === "card" ? "red" : ""));
 
-  const ask = plan.ask.find((key) => !later.includes(key));
-  const note = ask && !isExample() && question(ask, write(ask), { later: () => { put({ later: [...later, ask] }); redraw(); } });
+  const isNewMonth = !isExample() && timeToLook(book().history, today());
+  put({ history: remember(book().history, plan.safety.have, isNewMonth ? book().history.at(-1).date : today()) });
+  const ask = isNewMonth ? "new_month" : plan.ask.find((key) => !later.includes(key));
+  const note = ask && !isExample() && question(ask,
+    isNewMonth ? (value) => { put({ history: remember(book().history, value + (me.in_deposits ?? 0), today()) }); write("in_savings")(value); } : write(ask),
+    { later: isNewMonth ? null : () => { put({ later: [...later, ask] }); redraw(); } });
 
   const spoken = [];
   const speakable = (text, look) => {
@@ -60,7 +66,9 @@ export function page({ go, redraw }) {
     const paragraph = (text, look) => (open ? speakable(text, look) : el("p", { class: look }, text.text));
     const heading = paragraph(title, "title");
     if (open) heading.replaceChildren(el("span", { class: "marked" }, title.text));
-    const body = [why.map((text) => paragraph(text)), working && el("p", { class: "pen working" }, working), open && how && more(how)];
+    const body = [why.map((text) => paragraph(text)), working && el("p", { class: "pen working" }, working), open && how && more(how),
+      open && step.id === "free" && link(t("when.title"), () => go("words/when")),
+      open && ["safety", "card"].includes(step.id) && plan.left > 0 && remind(step, plan)];
     return el("li", { class: step.state }, el("span", { class: "tick" }), open ? el("div", {}, heading, body) : el("details", {}, el("summary", {}, heading), body));
   }));
 
@@ -70,6 +78,7 @@ export function page({ go, redraw }) {
     top,
     el("dl", { class: "sums" }, known(LYING)),
     lasts,
+    grownSince(book().history),
     el("div", { class: "title-row" }, el("h2", {}, t("page.next")), reader(() => spoken.map(([text]) => text), (i) => spoken.forEach(([, node], n) => node.classList.toggle("reading", n === i)))),
     steps,
     note,
@@ -88,6 +97,30 @@ function howLong(runway) {
   const whole = Math.floor(runway);
   if (runway === 0) return line("page.runway_none");
   return whole ? line("page.runway", { months: months(whole) }) : line("page.runway_short");
+}
+
+function grownSince(history) {
+  const change = gained(history);
+  if (!change?.amount) return null;
+  return el("p", {}, t(change.amount > 0 ? "page.gained" : "page.lost", { month: monthName(change.since), amount: rupees(Math.abs(change.amount)) }));
+}
+
+const PAYDAYS = [1, 5, 7, -1];
+
+/** Puts "15,000 into safety money" into the phone's own calendar, every payday. */
+function remind(step, plan) {
+  const save = (day) => {
+    const title = t(`remind.${step.id}`, { left: rupees(plan.left) });
+    const times = plan.safety.months_to_go ?? step.data.months ?? 12;
+    const file = new Blob([everyMonth({ title, text: t("remind.text"), day, times: Math.min(times, 60) }, today())], { type: "text/calendar" });
+    const url = URL.createObjectURL(file);
+    el("a", { href: url, download: "first-salary.ics" }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    box.replaceChildren(el("p", { class: "pen" }, t("remind.done")));
+  };
+  const box = el("div", {}, link(t("remind.open"), () => box.replaceChildren(stuck(el("div", { class: "note" }, el("p", { class: "ask" }, t("remind.ask")),
+    el("div", { class: "chips" }, PAYDAYS.map((day) => button(day === -1 ? t("remind.last") : String(day), () => save(day), "chip"))))))));
+  return box;
 }
 
 const more = (how) => el("details", { class: "how" }, el("summary", {}, t("page.how")), el("p", {}, how));
@@ -118,7 +151,7 @@ function limit({ bank_limit: over }) {
 }
 
 function reminder(item, go) {
-  const { title, text, go: [where, label] } = remind(item);
+  const { title, text, go: [where, label] } = reminderText(item);
   const open = () => (where.startsWith("/") ? (location.href = where) : go(where));
   return el("li", { class: item.urgent ? "urgent" : "" }, el("span", { class: "tick" }, item.urgent ? "!" : ""),
     el("div", {}, el("p", { class: "title" }, title), el("p", {}, `${text.text} `, inline(t(label), open))));

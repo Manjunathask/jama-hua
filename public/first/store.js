@@ -1,6 +1,6 @@
 // Everything the notebook holds. It lives in this browser and nowhere else.
 const KEY = "first-salary";
-const FRESH = { lang: null, name: "", me: {}, goals: [], tax: {}, statement: null, learnt: {}, later: [] };
+const FRESH = { lang: null, name: "", me: {}, goals: [], tax: {}, statement: null, learnt: {}, later: [], history: [] };
 
 function read() {
   try {

@@ -208,9 +208,9 @@ nav .talk .icon { width: 58px; height: 58px; padding: 14px; margin-top: -30px; b
 .space { margin-top: calc(var(--line) - 9px); }
 .danger { width: 100%; }
 .bars { margin-top: var(--line); }
-.bar summary { position: relative; display: flex; justify-content: space-between; align-items: baseline; height: var(--line); list-style: none; }
+.bar summary, .bar > p { position: relative; display: flex; justify-content: space-between; align-items: baseline; height: var(--line); list-style: none; }
 .bar summary::-webkit-details-marker { display: none; }
-.bar summary > span:nth-child(2) { position: relative; padding-left: 6px; }
+.bar :is(summary, p) > span:nth-child(2) { position: relative; padding-left: 6px; }
 .bar .pen { position: relative; font-size: 23px; line-height: 1; }
 .bar .fill { position: absolute; left: 0; top: 4px; bottom: 5px; background: var(--marker); border-radius: 2px 5px 3px 6px / 6px 3px 5px 2px; }
 .payments { list-style: none; }
@@ -226,6 +226,9 @@ nav .talk .icon { width: 58px; height: 58px; padding: 14px; margin-top: -30px; b
 .form .chips { margin-top: 0; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pair .amount-field > span:first-child, .form > .amount-field > span:first-child { margin-bottom: 4px; }
+
+.see { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.see .inline { padding: 0; min-height: var(--line); }
 
 /* Questions and answers. */
 .asked { font: 400 22px / var(--line) var(--pen); color: #5c6b83; }
