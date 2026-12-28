@@ -1,0 +1,68 @@
+"""Classify the request with Prism. Answer it from the checked facts."""
+
+from app.schemas import CheckResult, Intent, Lang
+from app.words import Sentence, lines_for, month_list, say, spans_years
+
+UNSURE_BELOW = 0.60
+
+INSTRUCTIONS = (
+    "What is the worker asking about after comparing their payslips with their PF passbook? "
+    "Choose the closest intent by meaning, in any Indian language or a mix of languages, "
+    "including words written in another script. If the request is unrelated or unclear, choose other."
+)
+
+OPTIONS: dict[Intent, str] = {
+    "which_months": "Which wage months have missing or partial PF deposits? Which months are affected?",
+    "how_much": "How many rupees are missing or short? What amount was deducted for the missing months?",
+    "what_now": "What should I do next about this result? How do I follow up or complain?",
+    "why_missing": "Why might my PF be missing or less than the deduction? Where did the money go?",
+    "are_you_sure": "Is this result correct? How did you check it and how can I verify or correct it?",
+    "came_late": "Was any PF deposited late? Which months arrived late and when did they arrive?",
+    "what_is_pf": "What does PF or provident fund mean? Why is PF taken out of my salary?",
+    "employer_share": "What about the company's own contribution or matching share of PF?",
+    "who_to_call": "Whom can I contact for help? What is the EPFO phone or helpline number?",
+    "get_passbook": "Where or how can I see, download or get a new PF passbook?",
+    "write_letter": "Write, draft, show or open a letter or message to my office or EPFO about these deposits.",
+    "repeat": "Say the result again, repeat what you said or read the whole summary to me.",
+    "other": "Anything else, including unrelated questions and speech with no clear request.",
+}
+
+_DETAIL_KEYS = {
+    "which_months": {"missing", "short"},
+    "how_much": {"missing_amount_one", "missing_amount_many", "short"},
+    "came_late": {"late_one", "late_many"},
+}
+
+
+def answer(intent: Intent, result: CheckResult, lang: Lang) -> tuple[list[Sentence], bool]:
+    def reply(key: str, **values: str) -> tuple[list[Sentence], bool]:
+        return [(key, say(lang, key, **values))], key == "answer_write_letter"
+
+    unclear = result.verdict in {"cannot_tell", "needs_answer"}
+    if intent == "repeat" or intent in _DETAIL_KEYS:
+        lines = lines_for(result.model_copy(update={"lang": lang}))
+        if intent == "repeat" or unclear:
+            return (lines, False) if lines else reply("answer_do_not_know")
+        selected = [line for line in lines if line[0] in _DETAIL_KEYS[intent]]
+        if selected:
+            return selected, False
+        if intent in {"which_months", "how_much"} and result.verdict in {"missing", "short"}:
+            return reply("answer_do_not_know")
+        if result.verdict == "nothing_to_check" or (
+            result.verdict in {"waiting", "partly_checked"} and not result.totals.months_checked
+        ):
+            return lines, False
+        return reply(f"answer_{intent}_none")
+
+    affected = [m.month for m in result.months if m.month and m.state in {"missing", "short"}]
+    if intent == "what_now":
+        if unclear:
+            return reply("answer_what_now_unclear")
+        if not affected:
+            return reply("answer_what_now_fine")
+        return reply("answer_what_now", months=month_list(lang, affected, with_year=spans_years(result.months)))
+    if intent == "write_letter" and (unclear or not affected):
+        return reply("answer_write_letter_none")
+    if intent == "other":
+        return reply("answer_do_not_know")
+    return reply(f"answer_{intent}")
