@@ -1,9 +1,10 @@
 const monthly = ["comes_in", "own_costs", "sent_home", "emi", "already_saving"];
 const lying = ["in_savings", "in_deposits"];
-// The first four decide what comes first. The rest makes the page more exact.
+// Without these nobody can say what money is free. The rest makes the page more exact.
+const needed = ["card", "sent_home", "emi", "income"];
 const questions = [
-  "comes_in", "own_costs", "in_savings", "card", "sent_home", "in_deposits",
-  "income", "depends", "emi", "already_saving", "cover", "invested",
+  "comes_in", "own_costs", "in_savings", ...needed, "weak_month",
+  "in_deposits", "depends", "already_saving", "cover", "invested",
 ];
 const sleepingMinimum = 10_000;
 
@@ -14,7 +15,9 @@ function budget(me) {
     : me.own_costs + (me.sent_home ?? 0) + (me.emi ?? 0);
   return {
     ready,
-    ask: questions.filter(key => me[key] == null),
+    // Someone whose pay changes is asked for a weak month, because the page must hold then too.
+    ask: questions.filter(key => me[key] == null && (key !== "weak_month" || me.income === "uncertain")),
+    missing: needed.filter(key => me[key] == null),
     left: ready ? me.comes_in - essentials - (me.already_saving ?? 0) : null,
     not_told: [...monthly, ...lying].filter(key => me[key] == null),
     essentials,
@@ -65,22 +68,36 @@ function sleepingMoney(savings, essentials, facts) {
   };
 }
 
-function cardPayment(card, savings, reserve, left) {
-  if (card === 0) return { card, from_savings: 0, rest: 0, months: 0 };
+/** Months until dues are gone when interest runs on what is left. Null if they never go. */
+function monthsWithInterest(dues, payment, rate) {
+  let months = 0;
+  while (dues > 0) {
+    const interest = dues * rate / 100;
+    if (payment <= interest || months > 600) return null;
+    dues = dues + interest - payment;
+    months++;
+  }
+  return months;
+}
+
+function cardPayment(card, savings, reserve, left, rate) {
+  const interest = card == null ? null : Math.round(card * rate / 100);
+  if (card === 0) return { card, interest, from_savings: 0, rest: 0, months: 0, never: false };
   const from_savings = card == null || savings == null || reserve == null
     ? null
     : Math.min(card, Math.max(0, savings - reserve));
   const rest = from_savings == null ? null : card - from_savings;
-  return { card, from_savings, rest, months: monthsNeeded(rest, left) };
+  const months = rest == null || !(left > 0) ? null : monthsWithInterest(rest, left, rate);
+  return { card, interest, from_savings, rest, months, never: rest > 0 && left > 0 && months == null };
 }
 
-function steps(me, monthlyBudget, safety, free) {
+function steps(me, facts, monthlyBudget, safety, free) {
   const { left, essentials } = monthlyBudget;
   const card = me.card ?? null;
   const savings = me.in_savings ?? null;
   // A payment needs the full cost of the protected month.
   const reserve = me.sent_home == null || me.emi == null ? null : essentials;
-  const payment = cardPayment(card, savings, reserve, left);
+  const payment = cardPayment(card, savings, reserve, left, facts.card_rate.value);
   const path = [];
   let next = null;
 
@@ -98,7 +115,7 @@ function steps(me, monthlyBudget, safety, free) {
   add("cushion", card == null ? null : card === 0 || covered, { target: essentials, have: savings });
   add("card", card == null ? null : card === 0, payment);
   add("safety", safety.done, safety);
-  add("free", free == null ? null : free === 0, { amount: free });
+  add("free", free == null || monthlyBudget.missing.length ? null : free === 0, { amount: free });
   const before = path.slice(0, path.findIndex(step => step.id === next));
   return { path, next, sure: next != null && before.every(step => step.state === "done") };
 }
@@ -131,7 +148,7 @@ export function makePlan(me, facts, today) {
     free,
     sleeping: sleepingMoney(me.in_savings, monthlyBudget.essentials, facts),
     bank_limit: safety.have > limit ? { limit, over: safety.have - limit } : null,
-    ...steps(me, monthlyBudget, safety, free),
+    ...steps(me, facts, monthlyBudget, safety, free),
     also: reminders(me, facts, today),
   };
 }
@@ -142,15 +159,31 @@ function monthAfter(today, months) {
   return `${Math.floor(count / 12)}-${String((count % 12) + 1).padStart(2, "0")}`;
 }
 
+/** What comes before any wish: missing answers, dues, and months that cost more than they bring. */
+function firstThings(me, { left, missing, safety }) {
+  const unknown = [me.comes_in == null && "comes_in", me.own_costs == null && "own_costs", safety.have == null && "in_savings", ...missing].filter(Boolean);
+  if (unknown.length) return { state: "unknown", missing: unknown };
+  if (me.card > 0) return { state: "card", card: me.card };
+  if (left <= 0) return { state: "gap", left };
+  return null;
+}
+
 /** Can they buy something, or take on a cost each month, and still keep the safety money whole? */
 export function afford({ price, monthly = false }, me, plan, today) {
+  const first = firstThings(me, plan);
+  if (first) return first;
   const { left, free } = plan;
   const { short } = plan.safety;
-  if (left == null || short == null) return { state: "unknown" };
-  if (monthly) return { state: left >= price ? "monthly_yes" : "monthly_no", left, after: left - price, short };
-  if (me.card > 0) return { state: "card", card: me.card };
+  if (monthly) return { state: left < price ? "monthly_no" : short > 0 ? "monthly_short" : "monthly_yes", left, after: left - price, short };
   if (price <= free) return { state: "yes", free, after: free - price };
-  if (left <= 0) return { state: "none" };
   const months = Math.ceil((price - free + short) / left);
   return { state: short > 0 ? "short" : "wait", short, left, months, when: monthAfter(today, months) };
+}
+
+/** Is there room for saving `need` a month for goals? */
+export function goalsFit(need, me, plan) {
+  const first = firstThings(me, plan);
+  if (first) return first;
+  const { left, safety: { short } } = plan;
+  return { state: short > 0 ? "short" : need <= left ? "fits" : "not_fit", need, left, short };
 }

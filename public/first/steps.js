@@ -18,12 +18,13 @@ const describe = {
   cushion({ target, have }) {
     return { title: line("step.cushion", { target: rupees(target) }), why: [line("step.cushion.why", { have: rupees(have ?? 0) })] };
   },
-  card({ card, from_savings, rest, months: time }, me, plan) {
+  card({ card, interest, from_savings, rest, months: time, never }, me, plan) {
     if (card === 0) return { title: line("step.card.done"), why: [] };
     const rate = FACTS.card_rate.value;
-    const why = [line("step.card.why", { rate, cost: rupees(Math.round((card * rate) / 100)) })];
+    const why = [line("step.card.why", { rate, cost: rupees(interest) })];
     if (from_savings > 0) why.push(line("step.card.savings", { from_savings: rupees(from_savings) }));
     if (rest > 0 && time) why.push(line("step.card.months", { left: rupees(plan.left), months: months(time) }));
+    if (never) why.push(line("step.card.never", { left: rupees(plan.left) }));
     return { title: line("step.card", { card: rupees(card) }), why };
   },
   safety(safety, me, plan) {

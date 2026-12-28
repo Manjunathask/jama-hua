@@ -38,7 +38,26 @@ def test_number_words_become_digits(said, plain):
 
 
 def test_percentages_and_indian_digits():
-    assert hearing.spoken_numbers("५०,००० salary, 1.8 lakh, up 6.5%") == [50000, 1.8]
+    assert [n.number for n in hearing.spoken_numbers("५०,००० salary, 1.8 lakh, up 6.5%")] == [50000, 1.8]
+
+
+@pytest.mark.parametrize(
+    ("said", "rupees"),
+    [
+        ("recharge 500 rupees", 500),
+        ("₹500", 500),
+        ("Rs. 800 for metro", 800),
+        ("50k", 50000),
+        ("22", 22000),
+        ("1.8 lakh", 180000),
+        ("45 हजार", 45000),
+        ("9 ಸಾವಿರ", 9000),
+        ("₹22 thousand", 22000),
+        ("12,400", 12400),
+    ],
+)
+def test_what_a_number_most_likely_means(said, rupees):
+    assert hearing.spoken_numbers(said)[0].rupees[0] == rupees
 
 
 # Holding the amounts against what was said
@@ -66,6 +85,42 @@ def test_short_forms_are_understood():
     amounts, left = hearing.compare(read, "I get 50, and 1.8 lakh is in the bank. No card dues.")
     assert all(a.sure for a in amounts)
     assert left == []
+
+
+def test_five_hundred_rupees_are_not_five_lakh():
+    amounts, _ = hearing.compare(told(("recharge", "cost", 500000)), "recharge 500 rupees")
+    assert not amounts[0].sure
+    amounts, _ = hearing.compare(told(("recharge", "cost", 500)), "recharge 500 rupees")
+    assert amounts[0].sure
+
+
+def test_an_unusual_scale_is_to_be_checked():
+    amounts, left = hearing.compare(told(("bank", "in_savings", 200000)), "2 is in the bank")
+    assert not amounts[0].sure
+    assert left == []
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "I get 20 to 60 thousand",
+        "20k to 60k aata hai",
+        "20,000 se 60,000 aata hai",
+        "between 20,000 and 60,000",
+        "20-60k",
+    ],
+)
+def test_the_lower_end_of_a_range_counts(said):
+    read, rest = hearing.lower_of_ranges(told(("pay", "comes_in", 20000), ("pay", "comes_in", 60000)), said)
+    assert [a.rupees for a in read.amounts] == [20000]
+    assert hearing.compare(read, rest)[1] == []
+
+
+def test_two_different_amounts_are_no_range():
+    read, _ = hearing.lower_of_ranges(
+        told(("pay", "comes_in", 20000), ("bank", "in_savings", 60000)), "20,000 and 60,000"
+    )
+    assert len(read.amounts) == 2
 
 
 def test_words_without_digits_cannot_be_checked():
@@ -157,16 +212,24 @@ def test_kinds():
 # Explanations
 
 
-FACTS = {"deposit_rate": "6.25", "deposit_highest": "6.6"}
+class Writer(Model):
+    """Writes the given reply. The second model finds it as doubtful as told."""
+
+    def __init__(self, reply, doubt=0.05):
+        super().__init__(reply)
+        self.doubt = doubt
+
+    async def decide(self, state, questions):
+        return {name: {"yes": self.doubt, "no": 1 - self.doubt} for name in questions}
 
 
-async def explained(reply, card="fixed_deposit", said="What is an FD?"):
-    return await first.explain(Model(reply), first.Ask(said=said, lang="en-IN", today="2026-12-28", facts=FACTS), card)
+async def explained(reply, card="fixed_deposit", said="What is an FD?", doubt=0.05):
+    return await first.explain(Writer(reply, doubt), first.Ask(said=said, lang="en-IN", today="2026-12-28"), card)
 
 
 @pytest.mark.anyio
 async def test_an_explanation_may_use_our_numbers_only():
-    notes = card_text("fixed_deposit", FACTS, "en-IN")
+    notes = card_text("fixed_deposit", "en-IN")
     fine = "You leave money with the bank and it pays 6.25 to 6.6% for a year."
     assert await explained(fine) == fine
     assert await explained("It pays 9% a year.") == notes
@@ -175,9 +238,15 @@ async def test_an_explanation_may_use_our_numbers_only():
 
 
 @pytest.mark.anyio
+async def test_a_reply_that_the_second_model_doubts_is_not_shown():
+    notes = card_text("fixed_deposit", "en-IN")
+    assert await explained("Buy Example Bank shares. Guaranteed.", doubt=0.9) == notes
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("card", sorted(first.WORD_FOR_WORD))
 async def test_securities_are_never_rephrased(card):
-    assert await explained("Buy this one.", card) == card_text(card, FACTS, "en-IN")
+    assert await explained("Buy this one.", card) == card_text(card, "en-IN")
 
 
 def test_every_card_has_a_text_and_every_kind_an_answer():
@@ -195,9 +264,9 @@ def test_every_card_has_a_text_and_every_kind_an_answer():
 def test_only_our_own_sentences_are_spoken():
     assert sentence("step.safety", {"target": "₹90,000"}, "en-IN") == "Fill up your safety money to ₹90,000"
     assert sentence("no.such.text", {}, "en-IN") is None
-    assert sentence("step.safety", {"target": "x" * 91}, "en-IN") is None
+    assert sentence("step.safety", {"target": "x" * 41}, "en-IN") is None
+    assert sentence("step.safety", {"target": "₹1", "more": "text"}, "en-IN") is None
     assert sentence("step.safety", {"target": "a\nb"}, "en-IN") is None
-    assert sentence("step.safety", {str(n): "1" for n in range(13)}, "en-IN") is None
 
 
 # Payslips
@@ -239,6 +308,8 @@ class Service(Model):
         return "ನಮಸ್ಕಾರ", "kn-IN"
 
     async def decide(self, state, questions):
+        if "kind" not in questions:
+            return {name: {"yes": 0.02, "no": 0.98} for name in questions}
         return odds({self.kind: 0.95}, "fixed_deposit" if self.kind == "idea" else "none")
 
     async def speak(self, text, lang, voice=None):
@@ -318,9 +389,10 @@ def test_payslip(client, monkeypatch):
     use(monkeypatch, client, Service())
     picture = {"file": ("p.jpg", b"\xff\xd8\xff rest", "image/jpeg")}
     ticket = client.post("/api/first/payslip", files=picture).json()["paper_id"]
-    assert client.get(f"/api/first/payslip/{ticket}").json()["slip"]["net"] == 50000
+    assert client.post("/api/first/payslip/result", json={"paper_id": ticket}).json()["slip"]["net"] == 50000
+    assert client.post("/api/first/payslip/result", json={"paper_id": "forged"}).status_code == 403
+    assert client.get(f"/api/first/payslip/{ticket}").status_code in (404, 405)
     assert client.post("/api/first/payslip", files={"file": ("p.txt", b"text", "text/plain")}).status_code == 415
-    assert client.get("/api/first/payslip/forged").status_code == 403
 
 
 def test_one_visitor_cannot_use_up_everything(client, monkeypatch):
@@ -335,3 +407,12 @@ def test_too_long_or_unknown_questions_are_refused_without_repeating_them(client
     assert reply.status_code == 400
     assert "secret" not in reply.text
     assert client.post("/api/first/tell", json={"said": "50", "asked": "password"}).status_code == 400
+
+
+def test_nobody_is_remembered_longer_than_the_window():
+    now = [0.0]
+    limiter = Limiter(5, HOUR, clock=lambda: now[0])
+    limiter.allow("someone")
+    now[0] = HOUR + 1.0
+    limiter.allow("someone else")
+    assert list(limiter.uses) == ["someone else"]

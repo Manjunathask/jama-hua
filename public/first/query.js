@@ -228,7 +228,7 @@ export function runQuery(query, rows, learnt, today) {
     case "compare": {
       const previous = previousRange ? sum(result.filter(row => inRange(row, previousRange))) : null;
       const current = currentRange ? sum(result.filter(row => inRange(row, currentRange))) : null;
-      return { ...answer, previous, current, change: previous === null ? null : current - previous };
+      return { ...answer, now: currentRange, previous, current, change: previous === null ? null : current - previous };
     }
     default: return { ...answer, problem: "unknown_op" };
   }

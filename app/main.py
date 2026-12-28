@@ -72,6 +72,8 @@ reads_by_visitor = Limiter(settings.reads_per_hour, HOUR)
 reads_by_all = Limiter(settings.reads_per_day_for_everyone, DAY)
 small_calls = Limiter(60, HOUR)
 small_calls_first = Limiter(200, HOUR)
+small_calls_by_all = Limiter(8000, DAY)
+looks = Limiter(600, HOUR)
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -257,6 +259,7 @@ async def note(request: Request, audio: Annotated[UploadFile, File()], lang: Ann
 
 def count_small(request: Request) -> None:
     spend(small_calls_first, visitor(request))
+    spend(small_calls_by_all, "everyone")
 
 
 def count_reading(request: Request) -> None:
@@ -276,6 +279,7 @@ app.include_router(
         ticket=lambda job: signer.pack("slip", {"job": job}, PAPER_LIFE, int(time.time())),
         job_of=lambda paper_id: signer.unpack("slip", paper_id, int(time.time()))["job"],
         count_reading=count_reading,
+        count_look=lambda request: spend(looks, visitor(request)),
         is_picture=is_picture,
     )
 )

@@ -3,6 +3,7 @@ import { el, icon } from "../js/dom.js";
 import { listen, wakeVoice } from "../js/voice.js";
 import { hush, say } from "./say.js";
 import * as server from "./server.js";
+import { allowReading, book, mayRead } from "./store.js";
 import { amountIn, has, lang, number, t } from "./words.js";
 
 const LONGEST = 28_000;
@@ -82,6 +83,17 @@ function watch(microphone, { level, silent, pause }) {
   };
 }
 
+let turn = 0;
+let stopNow = null;
+
+/** Ends listening when the screen is left. What was recorded is thrown away, never sent. */
+export function stopListening() {
+  turn++;
+  stopNow?.();
+  stopNow = null;
+  document.body.dataset.voice = "idle";
+}
+
 /**
  * Talk or type. Calls `said(text, language)` with the words, and the language if they
  * were spoken. A docked one has no microphone
@@ -117,25 +129,32 @@ export function composer({ said, hint, pause = 2600, docked = false }) {
 
   node.start = async () => {
     if (recording) return recording.stop();
+    if (["opening", "thinking"].includes(node.dataset.state)) return;
+    const mine = ++turn;
+    show("opening", t("tell.listening"));
     wakeVoice();
     hush();
     try {
-      recording = await listen(LONGEST);
+      const opened = await listen(LONGEST);
+      if (mine !== turn) return opened.stop();
+      recording = opened;
+      stopNow = opened.stop;
       show("listening", t("tell.listening"));
-      const unwatch = watch(recording.microphone, {
+      const unwatch = watch(opened.microphone, {
         level: (loud) => document.body.style.setProperty("--loud", loud.toFixed(2)),
-        silent: () => recording?.stop(),
+        silent: opened.stop,
         pause,
       });
-      const sound = await recording.sound;
+      const sound = await opened.sound;
       unwatch();
-      recording = null;
+      recording = stopNow = null;
+      if (mine !== turn) return;
       show("thinking", t("tell.thinking"));
       const heard = await server.hear(sound);
-      await pass(heard.said, heard.lang ?? lang());
+      if (mine === turn) await pass(heard.said, heard.lang ?? lang());
     } catch (error) {
       recording = null;
-      show("problem", problem(error));
+      if (mine === turn) show("problem", problem(error));
     }
   };
   mic.addEventListener("click", node.start);
@@ -149,30 +168,45 @@ export function composer({ said, hint, pause = 2600, docked = false }) {
   return node;
 }
 
-/** A button that reads lines aloud and marks the one being read. */
-export function reader(lines, mark = () => {}) {
+/**
+ * A button that reads lines aloud and marks the one being read. Lines with someone's own
+ * amounts are sent to be spoken only after a yes. `from` says where the amounts come from.
+ */
+export function reader(lines, mark = () => {}, from = book().me.source === "statement" ? "statement" : "me") {
   const node = el("button", { type: "button", class: "read", "aria-pressed": "false" });
+  const place = el("div", { class: "reader" }, node);
+  const list = () => (typeof lines === "function" ? lines() : lines);
+  const allowed = () => mayRead(from) || !list().some((line) => line.personal);
   const set = (on) => {
     node.setAttribute("aria-pressed", on);
     node.replaceChildren(icon(on ? "stop" : "speaker"), el("span", {}, t(on ? "page.stop" : "page.read")));
   };
-  node.play = async () => {
+  async function play() {
     set(true);
-    await say(typeof lines === "function" ? lines() : lines, (i) => {
+    await say(list(), (i) => {
       mark(i);
       if (i < 0) set(false);
     });
-  };
+  }
+  function ask() {
+    const box = el("div", { class: "consent" }, el("p", {}, t(from === "statement" ? "spend.aloud" : "aloud.ask")),
+      el("div", { class: "chips" },
+        button(t("aloud.yes"), () => { wakeVoice(); allowReading(from); place.replaceChildren(node); play(); }, "chip strong"),
+        button(t("aloud.no"), () => place.replaceChildren(node), "chip")));
+    place.replaceChildren(box);
+  }
+  /** Reads by itself, for someone who asked by voice. Asks first if that was never allowed. */
+  place.play = () => (allowed() ? play() : ask());
   node.addEventListener("click", () => {
     wakeVoice();
     if (node.getAttribute("aria-pressed") === "true") {
       hush();
       mark(-1);
       set(false);
-    } else node.play();
+    } else place.play();
   });
   set(false);
-  return node;
+  return place;
 }
 
 const CHOICES = { income: ["steady", "new", "uncertain"], depends: ["yes", "no"], cover: ["employer", "own", "both", "none"] };

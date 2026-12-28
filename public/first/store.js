@@ -1,6 +1,6 @@
 // Everything the notebook holds. It lives in this browser and nowhere else.
 const KEY = "first-salary";
-const FRESH = { lang: null, name: "", me: {}, goals: [], tax: {}, statement: null, learnt: {}, later: [], history: [] };
+const FRESH = { lang: null, opened: false, name: "", me: {}, goals: [], tax: {}, statement: null, learnt: {}, later: [], history: [], aloud: [], slip: null };
 
 function read() {
   try {
@@ -31,7 +31,19 @@ export function put(change) {
   }
 }
 
-export const putMe = (change) => put({ me: { ...book().me, ...change } });
+/** `source` is "statement" if the numbers were read from one. */
+export const putMe = (change, source = null) =>
+  put({ me: { ...book().me, ...change, ...(source && { source }) } });
+
+/** May sentences with these amounts be sent to be spoken? Asked once for own words, once for a statement. */
+export const mayRead = (from) => isExample() || mine.aloud.includes(from);
+export const allowReading = (from) => put({ aloud: [...new Set([...mine.aloud, from])] });
+
+/** Takes the statement away, with everything that was learnt from it. */
+export function dropStatement() {
+  const { source, ...me } = mine.me;
+  put({ statement: null, learnt: {}, me });
+}
 
 export const borrow = (example) => (borrowed = { ...FRESH, lang: mine.lang, ...example });
 export const giveBack = () => (borrowed = null);
@@ -42,7 +54,10 @@ export function tearOut() {
   localStorage.removeItem(KEY);
 }
 
-export const size = () => (localStorage.getItem(KEY) ?? "").length;
+// A second window must not bring old numbers back.
+addEventListener("storage", (event) => {
+  if (event.key === KEY || event.key === null) mine = read();
+});
 
 export function today() {
   const now = new Date();

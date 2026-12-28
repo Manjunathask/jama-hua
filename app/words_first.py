@@ -11,9 +11,9 @@ from app.schemas import Lang
 
 FOLDER = ROOT / "app" / "texts"
 LANGUAGES = ("en-IN", "hi-IN", "kn-IN")
-MOST_VALUES = 12
 # What the phone may put into a sentence: numbers, dates and short names. Never a whole text.
-VALUE = re.compile(r"[^\n<>{}]{0,90}")
+# These are filled with another short sentence or phrase of our own.
+LONGER = {"step": 100, "when": 80, "what": 60}
 
 
 @lru_cache
@@ -26,10 +26,18 @@ def words(lang: Lang) -> dict[str, str]:
 def sentence(key: str, values: dict[str, str], lang: Lang) -> str | None:
     """The sentence with its values filled in, or None if we have no such sentence."""
     text = words(lang).get(key)
-    if text is None or len(values) > MOST_VALUES or not all(VALUE.fullmatch(v) for v in values.values()):
+    if text is None or not values.keys() <= set(re.findall(r"\{(\w+)\}", text)):
+        return None
+    if not all(len(v) <= LONGER.get(k, 40) and not re.search(r"[\n<>{}]", v) for k, v in values.items()):
         return None
     return re.sub(r"\{(\w+)\}", lambda m: values.get(m[1], m[0]), text)
 
 
-def card_text(card: str, facts: dict[str, str], lang: Lang) -> str:
-    return re.sub(r"\{(\w+)\}", lambda m: facts.get(m[1], m[0]), words(lang)[f"card.{card}.text"])
+@lru_cache
+def facts() -> dict[str, str]:
+    """The rates and limits in the explanations. A test keeps them equal to public/first/facts.js."""
+    return json.loads((FOLDER / "facts.json").read_text(encoding="utf-8"))
+
+
+def card_text(card: str, lang: Lang) -> str:
+    return re.sub(r"\{(\w+)\}", lambda m: facts()[m[1]], words(lang)[f"card.{card}.text"])

@@ -127,7 +127,7 @@ small { font-size: 16px; }
 .option b { display: block; font-size: 20px; line-height: 26px; font-weight: 700; }
 .option small { display: block; line-height: 22px; color: var(--quiet); }
 .library { margin-top: var(--line); }
-.read { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: -5px; color: var(--ink); font-weight: 600; font-size: 16px; }
+.read { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: -5px; color: var(--ink); font-weight: 600; font-size: 16px; }
 
 /* A yellow note stuck on the page: one question. */
 .note { position: relative; margin: var(--line) 0 0 -6px; padding: 14px 16px 12px; background: linear-gradient(172deg, #fff6b8, var(--note) 60%, #fbe98c); box-shadow: 0 1px 1px rgb(35 44 56 / 0.12), 0 12px 14px -12px rgb(35 44 56 / 0.5); border-bottom-right-radius: 26px 8px; }
@@ -193,6 +193,9 @@ nav .talk .icon { width: 58px; height: 58px; padding: 14px; margin-top: -30px; b
 .text { padding: 0 14px; background: var(--card); border-radius: 6px; box-shadow: 0 0 0 1px var(--edge); }
 .text:focus { box-shadow: 0 0 0 2.5px var(--ink); }
 .first { margin-top: 0; }
+.checks { margin-top: var(--line); }
+.checks label { display: flex; gap: 12px; align-items: flex-start; }
+.checks input { flex: none; width: 24px; height: 24px; margin-top: 4px; accent-color: var(--ink); }
 .tight { margin-top: 0; }
 .row.minor { color: var(--quiet); }
 .row.minor .pen { font-weight: 400; }
@@ -237,7 +240,8 @@ nav .talk .icon { width: 58px; height: 58px; padding: 14px; margin-top: -30px; b
 .answer-links .link { min-height: 44px; margin: 0; font-size: 16px; display: inline-flex; align-items: center; }
 .tries { margin-top: var(--line); }
 .tries .button { display: block; margin-top: 10px; text-align: left; }
-.consent { padding: 12px 14px; background: #dfeaf6; border-radius: 6px; line-height: 24px; }
+.reader { display: contents; }
+.consent { flex-basis: 100%;  padding: 12px 14px; background: #dfeaf6; border-radius: 6px; line-height: 24px; }
 .consent .button { margin-top: 8px; }
 
 /* Tearing the page out. */

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FACTS } from "../../public/first/facts.js";
-import { afford, makePlan } from "../../public/first/plan.js";
+import { afford, goalsFit, makePlan } from "../../public/first/plan.js";
 
 const today = "2026-12-28";
 const base = {
@@ -51,7 +51,7 @@ test("Card borrower", () => {
   assert.deepEqual(p.path.map(s => s.state), ["done", "next", "later", "later", "done"]);
   assert.deepEqual(step(p, "cushion").data, { target: 25_000, have: 0 });
   assert.deepEqual(step(p, "card").data, {
-    card: 35_000, from_savings: 0, rest: 35_000, months: 3,
+    card: 35_000, interest: 1_313, from_savings: 0, rest: 35_000, months: 3, never: false,
   });
   assert.equal(p.safety.months_to_go, null);
 });
@@ -201,20 +201,47 @@ test("a missing balance counts as nothing for now, and is listed", () => {
   }
 });
 
-test("unknown card dues are asked for, and the step after them is not certain", () => {
-  const p = plan({ card: null, in_savings: 120_000 });
-  assert.equal(step(p, "card").state, "unknown");
-  assert.equal(step(p, "card").data.from_savings, null);
-  assert.equal(p.safety.months_to_go, null);
-  assert.equal(p.next, "free");
-  assert.equal(p.sure, false);
-  const told = plan({ card: 0, in_savings: 120_000 });
+test("nothing is called free before dues, family, instalments and the job are known", () => {
+  for (const key of ["card", "sent_home", "emi", "income"]) {
+    const p = plan({ [key]: null, in_savings: 120_000 });
+    assert.equal(step(p, "free").state, "unknown", key);
+    assert.deepEqual(p.missing, [key]);
+    assert.notEqual(p.next, "free");
+  }
+  const told = plan({ in_savings: 120_000 });
   assert.equal(told.next, "free");
   assert.equal(told.sure, true);
+  assert.deepEqual(told.missing, []);
+});
+
+test("half a questionnaire never leads to a yes", () => {
+  const half = { comes_in: 50_000, own_costs: 25_000, in_savings: 120_000 };
+  const p = makePlan(half, FACTS, today);
+  assert.equal(p.next, null);
+  assert.deepEqual(afford({ price: 40_000 }, half, p, today), { state: "unknown", missing: ["card", "sent_home", "emi", "income"] });
+});
+
+test("whoever has changing pay is asked for a weak month", () => {
+  assert.ok(plan({ income: "uncertain" }).ask.includes("weak_month"));
+  assert.ok(!plan({ income: "uncertain", weak_month: 15_000 }).ask.includes("weak_month"));
+  assert.ok(!plan({ income: "steady" }).ask.includes("weak_month"));
+});
+
+test("card dues that grow faster than they are paid never end", () => {
+  const p = plan({ comes_in: 27_000, in_savings: 25_000, card: 100_000 });
+  assert.equal(p.left, 2_000);
+  const { interest, months, never } = step(p, "card").data;
+  assert.deepEqual({ interest, months, never }, { interest: 3_750, months: null, never: true });
+});
+
+test("interest makes clearing dues take longer", () => {
+  const { months, never } = step(plan({ comes_in: 30_000, in_savings: 25_000, card: 50_000 }), "card").data;
+  assert.equal(months, 13); // 50,000 at 5,000 a month would be 10 without interest
+  assert.equal(never, false);
 });
 
 test("the first questions are those that decide what comes first", () => {
-  assert.deepEqual(makePlan({}, FACTS, today).ask.slice(0, 4), ["comes_in", "own_costs", "in_savings", "card"]);
+  assert.deepEqual(makePlan({}, FACTS, today).ask.slice(0, 7), ["comes_in", "own_costs", "in_savings", "card", "sent_home", "emi", "income"]);
 });
 
 test("dues exceed savings, with family support and instalments protected", () => {
@@ -223,7 +250,7 @@ test("dues exceed savings, with family support and instalments protected", () =>
   assert.equal(p.next, "card");
   assert.equal(p.left, 10_000);
   assert.deepEqual(step(p, "card").data, {
-    card: 55_000, from_savings: 10_000, rest: 45_000, months: 5,
+    card: 55_000, interest: 2_063, from_savings: 10_000, rest: 45_000, months: 6, never: false,
   });
   assert.equal(p.safety.months_to_go, null);
 });
@@ -260,14 +287,14 @@ test("a gap never releases family support or produces a payoff time", () => {
   assert.equal(p.next, "gap");
   assert.deepEqual(step(p, "gap").data, { left: -5_000 });
   assert.deepEqual(step(p, "card").data, {
-    card: 8_000, from_savings: 0, rest: 8_000, months: null,
+    card: 8_000, interest: 300, from_savings: 0, rest: 8_000, months: null, never: false,
   });
 });
 
 test("payment never exceeds dues", () => {
   const p = plan({ in_savings: 60_000, card: 1_000 });
   assert.deepEqual(step(p, "card").data, {
-    card: 1_000, from_savings: 1_000, rest: 0, months: 0,
+    card: 1_000, interest: 38, from_savings: 1_000, rest: 0, months: 0, never: false,
   });
   assert.equal(p.safety.months_to_go, null);
 });
@@ -394,13 +421,26 @@ test("buying something later, with safety money kept whole", () => {
   assert.deepEqual(buy({ in_savings: 25_000 }, 40_000), { state: "short", short: 50_000, left: 25_000, months: 4, when: "2027-04" });
 });
 
-test("no date to buy when nothing is left, dues come first, or we don't know enough", () => {
-  assert.deepEqual(buy({ comes_in: 25_000 }, 5_000), { state: "none" });
+test("no yes when months cost more than they bring, or dues come first", () => {
+  assert.deepEqual(buy({ comes_in: 25_000 }, 5_000), { state: "gap", left: 0 });
+  assert.deepEqual(buy({ comes_in: 15_000, income: "uncertain", in_savings: 200_000 }, 40_000), { state: "gap", left: -10_000 });
   assert.deepEqual(buy({ card: 9_000, in_savings: 500_000 }, 5_000), { state: "card", card: 9_000 });
-  assert.deepEqual(buy({ in_savings: null, in_deposits: null }, 5_000), { state: "unknown" });
+  assert.deepEqual(buy({ comes_in: 27_000, card: 100_000 }, 2_000, true), { state: "card", card: 100_000 });
+  assert.deepEqual(buy({ in_savings: null, in_deposits: null }, 5_000), { state: "unknown", missing: ["in_savings"] });
 });
 
 test("a new cost every month", () => {
-  assert.deepEqual(buy({}, 18_000, true), { state: "monthly_yes", left: 25_000, after: 7_000, short: 75_000 });
-  assert.equal(buy({}, 25_001, true).state, "monthly_no");
+  assert.deepEqual(buy({ in_savings: 75_000 }, 18_000, true), { state: "monthly_yes", left: 25_000, after: 7_000, short: 0 });
+  assert.deepEqual(buy({}, 18_000, true), { state: "monthly_short", left: 25_000, after: 7_000, short: 75_000 });
+  assert.equal(buy({ in_savings: 75_000 }, 25_001, true).state, "monthly_no");
+});
+
+test("goals wait for dues and safety money", () => {
+  const fit = (changes, need) => { const me = { ...base, ...changes }; return goalsFit(need, me, makePlan(me, FACTS, today)).state; };
+  assert.equal(fit({ in_savings: 75_000 }, 25_000), "fits");
+  assert.equal(fit({ in_savings: 75_000 }, 25_001), "not_fit");
+  assert.equal(fit({ in_savings: 74_999 }, 5_000), "short");
+  assert.equal(fit({ card: 1 }, 5_000), "card");
+  assert.equal(fit({ comes_in: 20_000 }, 5_000), "gap");
+  assert.equal(fit({ emi: null }, 5_000), "unknown");
 });

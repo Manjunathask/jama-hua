@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { doubtful, fromTold } from "../../public/first/heard.js";
+import { answered, doubtful, fromTold } from "../../public/first/heard.js";
 
 const told = (amounts, rest = {}) => ({
   amounts: amounts.map(([field, rupees, what = field, sure = true]) => ({ field, rupees, what, sure })),
@@ -35,4 +35,10 @@ test("a yearly package is kept apart from monthly pay", () => {
 
 test("doubtful amounts point to their line", () => {
   assert.deepEqual([...doubtful(told([["cost", 1, "rent", false], ["comes_in", 2]]))], ["own_costs"]);
+});
+
+test("a weak month becomes the month of the page", () => {
+  assert.deepEqual(answered("weak_month", 15000), { weak_month: 15000, comes_in: 15000 });
+  assert.deepEqual(answered("own_costs", 20000), { own_costs: 20000, costs: null });
+  assert.deepEqual(answered("emi", 0), { emi: 0 });
 });

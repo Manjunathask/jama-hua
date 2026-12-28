@@ -29,6 +29,21 @@ export function t(key, values = {}) {
   return text.replace(/\{(\w+)\}/g, (whole, name) => values[name] ?? whole);
 }
 
+/** The names of the values that a text shows. */
+export const valuesIn = (key) => [...(words[key] ?? english[key] ?? "").matchAll(/\{(\w+)\}/g)].map(([, name]) => name);
+
+/** Does something in another of our languages, then returns to the one of the screen. */
+export async function inLanguage(other, work) {
+  const mine = code;
+  if (other === mine) return work();
+  await useLanguage(other);
+  try {
+    return work();
+  } finally {
+    await useLanguage(mine);
+  }
+}
+
 const locale = () => `${code}-u-nu-latn`;
 const digits = new Intl.NumberFormat("en-IN");
 

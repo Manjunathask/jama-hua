@@ -3,7 +3,7 @@ import { el, icon } from "../../js/dom.js";
 import { picturesFrom } from "../../js/pictures.js";
 import { button, link, problem, row, stuck } from "../parts.js";
 import * as server from "../server.js";
-import { book, put, putMe } from "../store.js";
+import { put, putMe } from "../store.js";
 import { t } from "../words.js";
 
 export function paper({ go, redraw, detail }) {
@@ -51,7 +51,7 @@ function explain(slip, go) {
   const minus = (key, amount) => amount > 0 && row(t(`slip.${key}`), -amount, { look: "write" });
   const use = button(t("slip.use"), () => {
     if (slip.net != null) putMe({ comes_in: slip.net });
-    if (slip.gross != null) put({ slip });
+    if (slip.gross != null) put({ slip: { gross: slip.gross, tds: slip.tds, month: slip.month } });
     go("tell/next");
   });
   return [

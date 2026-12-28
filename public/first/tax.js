@@ -22,6 +22,8 @@ const cessRate = 4;
 const caps = { saved123: 150000, health: 25000, own_nps: 50000 };
 const lateFee = { limit: 500000, lower: 1000, higher: 5000 };
 const rounding = 10;
+// Above this a surcharge is added and another form is needed. The page stops there.
+const mostIncome = 5000000;
 
 // Rules 2A and 12AB → 279 and 163. Return dates under §139(1),(4) → §263(1),(4).
 // https://www.incometaxindia.gov.in/documents/d/guest/en-notified-it-rules-2026-20-03-2026-pdf
@@ -93,7 +95,7 @@ export function estimate({
   }
   const result = taxOn(remaining, rules);
   const balance = tds == null ? null : result.tax - tds;
-  return { year, regime, gross, standard, deductions, ...result, tds, balance };
+  return { year, regime, gross, standard, deductions, ...result, tds, balance, supported: result.income <= mostIncome };
 }
 
 function extraClaim(old, target) {
@@ -182,4 +184,10 @@ export function filing({ year, today, income }) {
     fee = income == null ? null : income <= lateFee.limit ? lateFee.lower : lateFee.higher;
   }
   return { state, due, last_day, days_left, fee, only_new };
+}
+
+/** What is really still to pay (above 0) or comes back (below 0), with the late fee. */
+export function settle(sum, { fee = 0, must }) {
+  const charged = must ? fee ?? 0 : 0;
+  return { fee: charged, balance: sum.tax + charged - (sum.tds ?? 0) };
 }

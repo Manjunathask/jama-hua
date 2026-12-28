@@ -1,6 +1,7 @@
 // Reads the text of a PDF on this phone. Nothing here uses the network once `prepare` is done.
-const HOME = "/vendor/pdfjs/";
-const MOST_PAGES = 80;
+import { pdfLibrary } from "../js/pdf-library.js";
+
+export const MOST_PAGES = 150;
 let library;
 
 export class PdfProblem extends Error {
@@ -11,19 +12,10 @@ export class PdfProblem extends Error {
 }
 
 /** Fetches the reader ahead of time, so that a file can be opened in flight mode. */
-export const prepare = () => (library ??= load().catch((error) => {
+export const prepare = () => (library ??= pdfLibrary().catch((error) => {
   library = undefined;
   throw error;
 }));
-
-async function load() {
-  const [pdf, worker] = await Promise.all([
-    import(`${HOME}pdf.min.js`),
-    fetch(`${HOME}pdf.worker.min.js`).then((reply) => reply.blob()),
-  ]);
-  pdf.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([worker], { type: "text/javascript" }));
-  return pdf;
-}
 
 async function wordsOf(pdf, page) {
   const view = page.getViewport({ scale: 1 });
@@ -46,8 +38,9 @@ export async function pagesOf(file, { password, reading = () => {} }) {
   const book = await task.promise.catch(() => {
     throw new PdfProblem("file");
   });
+  if (book.numPages > MOST_PAGES) throw new PdfProblem("too_long");
   const pages = [];
-  for (let n = 1; n <= Math.min(book.numPages, MOST_PAGES); n++) {
+  for (let n = 1; n <= book.numPages; n++) {
     reading(n, book.numPages);
     const page = await book.getPage(n);
     pages.push({ words: await wordsOf(pdf, page) });

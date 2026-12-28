@@ -200,29 +200,93 @@ def with_digits(said: str) -> str:
     return re.sub(r"(?<!\w)(?:sava|savaa|सवा)(?=\s+(?:lakh|लाख))", "1.25", said, flags=re.IGNORECASE)
 
 
-def spoken_numbers(said: str) -> list[float]:
-    """The numbers written with digits, as speech recognition writes them. Dates and percentages don't count."""
+UNIT = re.compile(
+    r"\s*(?:(?P<k>k\b|thousand|hazaa?r|hajaa?r|saa?vira|हजार|हज़ार|हज़ार|ಸಾವಿರ)"
+    r"|(?P<lakh>lakhs?\b|laksha|lac\b|l\b|लाख|ಲಕ್ಷ)|(?P<crore>crores?\b|cr\b|करोड़|करोड़|ಕೋಟಿ)"
+    r"|(?P<rupees>rupees?|rs\b|रुपये|रुपए|रुपया|ರೂಪಾಯಿ|ರೂ))",
+    re.IGNORECASE,
+)
+TIMES = {"k": 1000, "lakh": 100_000, "crore": 10_000_000, "rupees": 1}
+NUMBER = re.compile(r"(?<![\d.])(?>\d[\d,]*(?:\.\d+)?)(?!\s*%)")
+RANGE = re.compile(
+    r"^\s*(?:k|thousand|hazaa?r|lakh|हजार|लाख|ಸಾವಿರ|ಲಕ್ಷ)?\s*(?:to|se|and|or|ya|-|–|से|या|ರಿಂದ|ಇಂದ)\s*$", re.IGNORECASE
+)
+CERTAIN_FROM = 1000
+
+
+class Spoken(BaseModel):
+    """A number as it was said, and the rupees it can stand for. The first one is the likely one."""
+
+    number: float
+    rupees: list[float]
+    clear: bool
+    start: int
+    end: int
+
+
+def spoken_numbers(said: str) -> list[Spoken]:
+    """The numbers written with digits, as speech recognition writes them. Percentages don't count."""
     plain = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in said)
-    return [float(n.replace(",", "")) for n in re.findall(r"(?<![\d.])(?>\d[\d,]*(?:\.\d+)?)(?!\s*%)", plain)]
+    found = []
+    for match in NUMBER.finditer(plain):
+        number = float(match[0].replace(",", ""))
+        unit = UNIT.match(plain, match.end())
+        named = (
+            unit.lastgroup
+            if unit
+            else "rupees"
+            if re.search(r"(₹|\brs\.?)\s*$", plain[: match.start()], re.I)
+            else None
+        )
+        # "₹22 thousand" has a unit of its own, "₹500" has not.
+        if named:
+            rupees, clear = [number * TIMES[named]], True
+        elif number >= CERTAIN_FROM:
+            rupees, clear = [number], True
+        else:
+            rupees, clear = [number * 1000, number * 100_000, number], False
+        found.append(Spoken(number=number, rupees=rupees, clear=clear, start=match.start(), end=match.end()))
+    return found
 
 
-def _means(number: float, rupees: int) -> bool:
-    """ "22" may stand for 22,000 and "1.8" for 1.8 lakh."""
-    return any(abs(number * times - rupees) < 0.5 for times in (1, 1000, 100_000, 10_000_000))
+def _is(spoken: Spoken, rupees: int, only_likely: bool = False) -> bool:
+    options = spoken.rupees[:1] if only_likely else spoken.rupees
+    return any(abs(option - rupees) < 0.5 for option in options)
 
 
 def compare(told: Told, said: str) -> tuple[list[Heard], list[float]]:
     """Holds the amounts against the numbers that were said.
 
-    An amount that no spoken number explains is not sure. A spoken number that no amount uses is left over.
+    An amount is sure if a spoken number means it, such as "22" for 22,000 or "500 rupees" for 500.
+    A spoken number that no amount uses is left over.
     """
     spoken = spoken_numbers(said)
-    amounts = []
-    for amount in told.amounts:
-        explained = not amount.rupees or not spoken or any(_means(n, amount.rupees) for n in spoken)
-        amounts.append(Heard(**amount.model_dump(), sure=bool(explained)))
-    left = [n for n in spoken if not any(_means(n, a.rupees) for a in told.amounts)]
+    amounts = [
+        Heard(
+            **a.model_dump(), sure=not a.rupees or not spoken or any(_is(n, a.rupees, only_likely=True) for n in spoken)
+        )
+        for a in told.amounts
+    ]
+    left = [n.number for n in spoken if not any(_is(n, a.rupees) for a in told.amounts)]
     return amounts, left
+
+
+def lower_of_ranges(told: Told, said: str) -> tuple[Told, str]:
+    """ "20 to 60 thousand" is one amount, the lower one. Drops the upper one from both sides."""
+    spoken = spoken_numbers(said)
+    for low, high in zip(spoken, spoken[1:], strict=False):
+        between = said[low.end : high.start]
+        if not RANGE.match(between) or low.number >= high.number:
+            continue
+        # In "20 to 60 thousand" the unit belongs to both.
+        scale = high.rupees[0] / high.number if high.number else 1
+        small, large = low.rupees[0] if low.clear else low.number * scale, high.rupees[0]
+        for upper in [a for a in told.amounts if abs(a.rupees - large) < 0.5]:
+            if any(a.field == upper.field and abs(a.rupees - small) < 0.5 for a in told.amounts):
+                told.amounts.remove(upper)
+                said = said[: high.start] + " " * (high.end - high.start) + said[high.end :]
+                return lower_of_ranges(told, said)
+    return told, said
 
 
 def merge_doubles(told: Told, said: str) -> Told:
@@ -231,7 +295,7 @@ def merge_doubles(told: Told, said: str) -> Told:
     kept: dict[int, Amount] = {}
     amounts = []
     for amount in told.amounts:
-        times = sum(_means(n, amount.rupees) for n in spoken)
+        times = sum(_is(n, amount.rupees) for n in spoken)
         if amount.field == "cost" and amount.rupees and times == 1:
             if first := kept.get(amount.rupees):
                 first.what = f"{first.what} + {amount.what}"[:60]

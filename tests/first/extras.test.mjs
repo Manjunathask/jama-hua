@@ -56,3 +56,20 @@ test("time to look again after four weeks", () => {
   assert.equal(timeToLook(history, "2026-12-28"), true);
   assert.equal(timeToLook([], "2026-12-28"), false);
 });
+
+test("the server explains with the same numbers as the page", async () => {
+  const { readFileSync } = await import("node:fs");
+  const server = JSON.parse(readFileSync("app/texts/facts.json", "utf8"));
+  const digits = new Intl.NumberFormat("en-IN");
+  assert.deepEqual(server, {
+    savings_rate: String(FACTS.savings_rate.value),
+    deposit_rate: String(FACTS.deposit_rate.value),
+    deposit_highest: String(FACTS.deposit_rate.highest),
+    price_rise: String(FACTS.price_rise.value),
+    ppf_rate: String(FACTS.ppf_rate.value),
+    ppf_years: String(FACTS.ppf_rate.years),
+    epf_rate: String(FACTS.epf_rate.value),
+    card_rate: String(FACTS.card_rate.value),
+    insured: `₹${digits.format(FACTS.insured.value)}`,
+  });
+});

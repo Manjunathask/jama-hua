@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { estimate, both, hraExempt, mustFile, filing } from "../../public/first/tax.js";
+import { estimate, both, hraExempt, mustFile, filing, settle } from "../../public/first/tax.js";
 
 const years = ["2025-26", "2026-27"];
 const year = "2026-27";
@@ -51,7 +51,7 @@ for (const year of years) {
         { from: 800000, to: 1200000, rate: 10, amount: 400000, tax: 40000 },
         { from: 1200000, to: 1600000, rate: 15, amount: 10000, tax: 1500 },
       ],
-      slab_tax: 61500, rebate: 0, relief: 51500, cess: 400, tax: 10400, tds: 0, balance: 10400,
+      slab_tax: 61500, rebate: 0, relief: 51500, cess: 400, tax: 10400, tds: 0, balance: 10400, supported: true,
     };
     assert.deepEqual(estimate(input), expected);
     assert.deepEqual(estimate({ ...input, salary: 1285000, interest: 0 }), expected);
@@ -281,4 +281,24 @@ test("explicit unknowns are distinct from zero", () => {
   assert.equal(mustFile({ ...input, salary: 0, big_deposits: { savings: null } }).must, null);
   assert.equal(hraExempt({ ...home, rent: null }), null);
   assert.equal(filing({ year, today: "2027-12-28", income: null }).fee, null);
+});
+
+test("the late fee is part of what is still to pay", () => {
+  const sum = estimate({ year: "2025-26", regime: "new", salary: 600000, tds: 2000 });
+  assert.equal(sum.tax, 0);
+  assert.deepEqual(settle(sum, { fee: 5000, must: true }), { fee: 5000, balance: 3000 });
+  assert.deepEqual(settle(sum, { fee: 5000, must: false }), { fee: 0, balance: -2000 });
+  assert.deepEqual(settle(sum, { fee: 0, must: true }), { fee: 0, balance: -2000 });
+});
+
+test("incomes with a surcharge are not worked out", () => {
+  assert.equal(estimate({ year, regime: "new", salary: 5075000 }).supported, true);
+  assert.equal(estimate({ year, regime: "new", salary: 5075010 }).supported, false);
+});
+
+test("rent for three months does not count for twelve", () => {
+  const rent = { year, basic: 70000, hra: 35000, rent: 42000, big_city: "Delhi" };
+  const input = { year, salary: 1500000, saved123: 150000, health: 25000 };
+  assert.equal(both({ ...input, hra_exempt: hraExempt({ ...rent, months: 12 }) }).cheaper, "old");
+  assert.equal(both({ ...input, hra_exempt: hraExempt({ ...rent, months: 3 }) }).cheaper, "new");
 });

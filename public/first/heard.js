@@ -30,3 +30,10 @@ export function doubtful(told) {
   const unsure = told.amounts.filter((amount) => amount.sure === false).map(({ field }) => (["cost", "all_costs", "left_over"].includes(field) ? "own_costs" : DIRECT[field]));
   return new Set(unsure);
 }
+
+/** One answer to one question. A weak month becomes the month that the page is made for. */
+export function answered(key, value) {
+  if (key === "own_costs") return { own_costs: value, costs: null };
+  if (key === "weak_month") return { weak_month: value, comes_in: value };
+  return { [key]: value };
+}

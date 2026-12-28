@@ -20,7 +20,7 @@ export async function payslip(blob) {
   const until = Date.now() + 60_000;
   while (Date.now() < until) {
     await wait(1200);
-    const reply = await (await call(`/api/first/payslip/${encodeURIComponent(paper_id)}`)).json();
+    const reply = await (await call("/api/first/payslip/result", asJson({ paper_id }))).json();
     if (reply.status === "ready") return reply.slip;
   }
   throw new Problem("slow");

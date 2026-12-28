@@ -18,6 +18,6 @@ export function cover({ go, redraw }) {
       el("label", { class: "field" }, el("span", {}, t("cover.name")), name),
       el("p", { class: "field" }, el("span", {}, t("cover.subject")), el("b", {}, t("cover.my_money"))),
       el("div", { class: "langs" }, languages)),
-    button(t("cover.open"), () => { wakeVoice(); put({ lang: lang() }); go("start"); }, "open"),
+    button(t("cover.open"), () => { wakeVoice(); put({ lang: lang(), opened: true }); go("start"); }, "open"),
     el("p", { class: "promise" }, t("cover.promise")));
 }

@@ -1,7 +1,7 @@
 // "Just tell me": one spoken sentence becomes the first lines of the page.
 import { el } from "../../js/dom.js";
 import { FACTS } from "../facts.js";
-import { doubtful, fromTold } from "../heard.js";
+import { answered, doubtful, fromTold } from "../heard.js";
 import { button, composer, fill, link, question, row, tell as announce } from "../parts.js";
 import { makePlan } from "../plan.js";
 import * as server from "../server.js";
@@ -9,13 +9,14 @@ import { book, put, putMe, today } from "../store.js";
 import { LANGUAGES, lang, number, rupees, t, useLanguage } from "../words.js";
 
 const AMOUNTS = ["comes_in", "own_costs", "sent_home", "emi", "already_saving", "in_savings", "in_deposits", "invested", "card"];
-const FIRST = ["comes_in", "own_costs", "in_savings", "card"];
+const FIRST = ["comes_in", "own_costs", "in_savings", "card", "sent_home", "emi", "income", "weak_month"];
 
 export function tell({ go, detail }) {
   const screen = el("section", { class: "page" });
   let heard = {};
   let doubts = new Set();
   let unused = [];
+  const skipped = new Set();
 
   function listenFirst() {
     const problem = el("p", { class: "quiet", hidden: true }, t("tell.none"));
@@ -69,12 +70,15 @@ export function tell({ go, detail }) {
 
   /** Asks for what the page can't do without, one thing at a time. */
   function next() {
-    const missing = makePlan(book().me, FACTS, today()).ask.find((key) => FIRST.includes(key));
+    const open = makePlan(book().me, FACTS, today()).ask.filter((key) => FIRST.includes(key) && !skipped.has(key));
+    const [missing] = open;
     if (!missing) return go("page");
     const known = AMOUNTS.filter((key) => book().me[key] != null);
     fill(screen,
       el("dl", { class: "sums" }, known.map((key) => row(t(`line.${key}`), book().me[key]))),
-      question(missing, (value) => { putMe({ [missing]: value }); next(); }, { later: missing === "card" ? () => go("page") : null }));
+      el("p", { class: "quiet small" }, t(open.length === 1 ? "tell.last_one" : "tell.few_left", { n: open.length })),
+      question(missing, (value) => { putMe(answered(missing, value)); next(); },
+        { later: ["comes_in", "own_costs"].includes(missing) ? null : () => { skipped.add(missing); next(); } }));
     scrollTo(0, 0);
   }
 

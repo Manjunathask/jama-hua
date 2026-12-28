@@ -48,7 +48,10 @@ class Ask(BaseModel):
     lang: FirstLang
     today: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     statement: bool = False
-    facts: dict[str, str] = Field(default_factory=dict, max_length=20)
+
+
+class Ticket(BaseModel):
+    paper_id: str = Field(max_length=2000)
 
 
 class Speak(BaseModel):
@@ -76,17 +79,38 @@ def trustworthy(text: str, notes: str, question: str) -> bool:
     return 0 < len(text) <= LONGEST_ANSWER and numbers(text) <= numbers(notes) | numbers(question)
 
 
+GOES_TOO_FAR = {
+    "advises": {
+        "type": "noul",
+        "instructions": "Does the reply tell the person to buy, sell or invest, or name a company or bank?",
+    },
+    "invents": {
+        "type": "noul",
+        "instructions": "Does the reply promise a gain or claim something that the notes don't say?",
+    },
+}
+DOUBT = 0.35
+
+
+async def goes_too_far(sarvam: Sarvam, text: str, notes: str) -> bool:
+    """A second model reads every written answer before anyone sees it."""
+    odds = await sarvam.decide(f"Notes: {notes}\n\nReply: {text}", GOES_TOO_FAR)
+    return max(answer["yes"] for answer in odds.values()) > DOUBT
+
+
 async def explain(sarvam: Sarvam, asked: Ask, card: str) -> str:
-    notes = card_text(card, asked.facts, asked.lang)
+    notes = card_text(card, asked.lang)
     if card in WORD_FOR_WORD:
         return notes
     title = words(asked.lang)[f"card.{card}.title"]
     system = ANSWER.replace("{language}", NAME[asked.lang]).replace("{title}", title).replace("{notes}", notes)
     try:
         text = await sarvam.write([{"role": "system", "content": system}, {"role": "user", "content": asked.said}])
+        if trustworthy(text, notes, asked.said) and not await goes_too_far(sarvam, text, notes):
+            return text
     except SarvamProblem:
-        return notes
-    return text if trustworthy(text, notes, asked.said) else notes
+        pass
+    return notes
 
 
 async def understand(sarvam: Sarvam, told: Tell, refuse: Callable[[str], Exception]) -> Understood:
@@ -100,8 +124,8 @@ async def understand(sarvam: Sarvam, told: Tell, refuse: Callable[[str], Excepti
         read = hearing.parse(reply, hearing.Told)
         if read is None:
             continue
-        read = hearing.merge_doubles(read, told.said)
-        amounts, left = hearing.compare(read, told.said)
+        read, said = hearing.lower_of_ranges(hearing.merge_doubles(read, told.said), told.said)
+        amounts, left = hearing.compare(read, said)
         doubts = len(left) + sum(not amount.sure for amount in amounts)
         if best is None or doubts < best[0]:
             seen = Understood(
@@ -128,6 +152,7 @@ def routes(
     ticket: Callable[[str], str],
     job_of: Callable[[str], str],
     count_reading: Callable[[Request], None],
+    count_look: Callable[[Request], None],
     is_picture: Callable[[bytes], bool],
 ) -> APIRouter:
     router = APIRouter(prefix="/api/first")
@@ -178,9 +203,11 @@ def routes(
         count_reading(request)
         return {"paper_id": ticket(await service().extract([picture], SCHEMA, INSTRUCTIONS))}
 
-    @router.get("/payslip/{paper_id}")
-    async def payslip(paper_id: str) -> dict[str, Slip | str | None]:
-        raw = await service().get_reading(job_of(paper_id))
+    # The ticket opens the reading, so it must not stand in an address, where logs would keep it.
+    @router.post("/payslip/result")
+    async def payslip(request: Request, ticket_: Ticket) -> dict[str, Slip | str | None]:
+        count_look(request)
+        raw = await service().get_reading(job_of(ticket_.paper_id))
         return {"status": "reading"} if raw is None else {"status": "ready", "slip": to_slip(raw)}
 
     return router

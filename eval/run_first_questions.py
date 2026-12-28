@@ -14,16 +14,6 @@ from app.sarvam_api import Sarvam
 from app.words_first import card_text
 
 ROOT = Path(__file__).resolve().parent.parent
-FACTS = {
-    "savings_rate": "2.5",
-    "deposit_rate": "6.25",
-    "deposit_highest": "6.6",
-    "price_rise": "6.17",
-    "ppf_rate": "7.1",
-    "ppf_years": "15",
-    "epf_rate": "8.25",
-    "insured": "₹5,00,000",
-}
 
 
 def language_of(text: str) -> str:
@@ -43,9 +33,9 @@ async def main(answers: bool) -> None:
             kind, card, sure = topics.understand(await sarvam.decide(said, topics.questions()))
             text = None
             if answers and kind == "idea" and card:
-                asked = first.Ask(said=said, lang=language_of(said), today="2026-12-28", facts=FACTS)
+                asked = first.Ask(said=said, lang=language_of(said), today="2026-12-28")
                 text = await first.explain(sarvam, asked, card)
-                if text == card_text(card, FACTS, asked.lang) and card not in first.WORD_FOR_WORD:
+                if text == card_text(card, asked.lang) and card not in first.WORD_FOR_WORD:
                     text = "[card] " + text
             return kind, card, sure, text
 

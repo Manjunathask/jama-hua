@@ -1,10 +1,10 @@
 // Turns whatever a person adds into upright JPEG pictures. The server reads exactly
 // these, so the boxes it sends back fit them.
 import { Problem } from "./api.js";
+import { pdfLibrary } from "./pdf-library.js";
 
 const LONGEST = 1800;
 const PAGES = 3;
-const PDF = "/vendor/pdfjs/";
 
 const toBlob = (canvas, quality) => new Promise((done) => canvas.toBlob(done, "image/jpeg", quality));
 
@@ -42,8 +42,7 @@ async function fromPhoto(file, limit) {
 }
 
 async function fromPdf(file, limit, askPassword, most) {
-  const pdf = await import(`${PDF}pdf.min.js`);
-  pdf.GlobalWorkerOptions.workerSrc = `${PDF}pdf.worker.min.js`;
+  const pdf = await pdfLibrary();
   const task = pdf.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
   task.onPassword = async (use) => use(await askPassword());
   const book = await task.promise.catch(() => {

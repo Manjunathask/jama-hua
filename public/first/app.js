@@ -1,6 +1,7 @@
 // First Salary: a notebook that turns what someone says about their money into a page.
 import { el, icon } from "../js/dom.js";
 import { wakeVoice } from "../js/voice.js";
+import { stopListening } from "./parts.js";
 import { hush } from "./say.js";
 import { ask, talkNow } from "./screens/ask.js";
 import { cover } from "./screens/cover.js";
@@ -25,11 +26,14 @@ const nav = document.getElementById("nav");
 
 const go = (name) => (location.hash = name);
 
+const NEEDS_PAGE = ["page", "goals"];
+
 function where() {
   const [name, detail] = location.hash.slice(1).split("/");
-  if (name in SCREENS) return [name, detail];
+  const empty = NEEDS_PAGE.includes(name) && !hasPage() && !isExample();
+  if (Object.keys(SCREENS).includes(name) && !empty) return [name, detail];
   if (hasPage() || isExample()) return ["page"];
-  return [book().lang ? "start" : "cover"];
+  return [book().opened ? "start" : "cover"];
 }
 
 function tabs(current) {
@@ -54,6 +58,7 @@ nav.addEventListener("click", (event) => {
 let last = "";
 function draw() {
   hush();
+  stopListening();
   const [name, detail] = where();
   const screen = SCREENS[name]({ go, redraw: draw, detail });
   const turn = () => {

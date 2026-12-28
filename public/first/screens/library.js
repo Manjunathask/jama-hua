@@ -17,7 +17,7 @@ const GROUPS = {
 const CARDS = Object.values(GROUPS).flat();
 
 function card(name) {
-  const lines = [line(`card.${name}.title`), line(`card.${name}.text`, cardValues())];
+  const lines = [line(`card.${name}.title`), line(`card.${name}.text`, cardValues(), { open: true })];
   const text = el("p", {}, lines[1].text);
   return el("article", {}, el("h1", {}, lines[0].text), text, reader(lines, (i) => text.classList.toggle("reading", i === 1)));
 }

@@ -1,14 +1,15 @@
 // Where the money goes. A bank statement is read here, on the phone, and never uploaded.
 import { el } from "../../js/dom.js";
 import { grouped } from "../lists.js";
-import { button, composer, link, pen, row, stuck, tell as announce } from "../parts.js";
-import { pagesOf, prepare } from "../pdf.js";
+import { button, link, pen, row, stuck, tell as announce } from "../parts.js";
+import { MOST_PAGES, pagesOf, prepare } from "../pdf.js";
 import { overview } from "../query.js";
 import { MONEY_OUT, calm, nameOf, normalise, sortRow } from "../sort.js";
 import { readStatement } from "../statement.js";
-import { book, isExample, put, putMe, today } from "../store.js";
+import { forget } from "../say.js";
+import { book, dropStatement, isExample, put, putMe, today } from "../store.js";
 import { monthOnly, months, number, rupees, shortDate, t } from "../words.js";
-import { list } from "./ask.js";
+import { forgetTalk, list } from "./ask.js";
 
 const SAMPLE = "/first/samples/statement.pdf";
 const TOP = 7;
@@ -17,7 +18,6 @@ const WORTH = 300;
 const TREATS = ["food_out", "snacks"];
 
 export function spending(app) {
-  prepare().catch(() => {});
   return book().statement ? result(app) : intro(app);
 }
 
@@ -41,7 +41,7 @@ function intro({ redraw, go }) {
       announce(t("spend.month"));
       redraw();
     } catch (error) {
-      fail(error.code === "not_text" ? "not_text" : error.code === "offline" ? "offline" : "file");
+      fail(["not_text", "offline", "too_long"].includes(error.code) ? error.code : "file");
     }
   }
 
@@ -56,11 +56,15 @@ function intro({ redraw, go }) {
   });
 
   function fail(why, read) {
-    status.replaceChildren(el("p", { class: "problem" }, t(why === "offline" ? "error.offline" : `spend.fail.${why}`)),
+    status.replaceChildren(el("p", { class: "problem" }, t(why === "offline" ? "error.offline" : `spend.fail.${why}`, { n: MOST_PAGES })),
       read?.details && el("p", { class: "quiet small" }, `${read.problem} · ${JSON.stringify(read.details)}`),
       link(t("spend.by_hand"), () => go("tell")));
     file.value = "";
   }
+
+  // Only once the reader is on the phone does flight mode work.
+  const flight = el("li", { hidden: true }, t("spend.safe.2"));
+  prepare().then(() => (flight.hidden = false), () => {});
 
   screen.append(
     el("h1", {}, t("spend.title")),
@@ -69,7 +73,7 @@ function intro({ redraw, go }) {
     status,
     link(t("spend.try"), async () => open(await (await fetch(SAMPLE)).blob(), true)),
     el("h2", {}, t("spend.safe")),
-    el("ul", { class: "dots" }, [1, 2, 3].map((n) => el("li", {}, t(`spend.safe.${n}`)))),
+    el("ul", { class: "dots" }, el("li", {}, t("spend.safe.1")), flight, el("li", {}, t("spend.safe.3"))),
     el("details", { class: "how" }, el("summary", {}, t("spend.get")), el("p", {}, t("spend.get.how"))));
   return screen;
 }
@@ -91,10 +95,16 @@ function result({ go, redraw }) {
     changes(all, whole),
     fees(all),
     repeats(all),
-    el("div", { class: "space" }, use(all)),
+    use(all, statement.sample),
     el("h2", {}, t("spend.ask")),
     el("div", { class: "chips" }, [1, 2, 3].map((n) => button(t(`spend.ask.${n}`), () => { sessionStorage.setItem("ask", t(`spend.ask.${n}`)); go("ask"); }, "chip"))),
-    link(t("spend.clear"), () => { put({ statement: null }); announce(t("spend.cleared")); redraw(); }));
+    link(t("spend.clear"), async () => {
+      dropStatement();
+      forgetTalk();
+      await forget();
+      announce(t("spend.cleared"));
+      redraw();
+    }));
 }
 
 const usual = ({ typical }) => typical && el("section", {}, el("h2", {}, t("spend.month")),
@@ -161,11 +171,17 @@ function fees({ charges, months: all }) {
 const repeats = ({ repeats: items }) => items.length > 0 && el("section", {}, el("h2", {}, t("spend.repeats")),
   el("dl", { class: "sums tight" }, items.filter((item) => item.direction === "out").slice(0, 8).map((item) => row(calm(item.name), item.amount))));
 
-function use({ for_page: numbers }) {
-  if (!numbers || isExample()) return null;
-  const node = button(t("spend.use"), () => {
-    putMe({ ...Object.fromEntries(Object.entries(numbers).filter(([, value]) => value != null)), costs: null });
-    node.replaceWith(el("p", { class: "pen" }, t("spend.used")));
-  });
-  return node;
+/** Before and after, so that nobody's own numbers disappear unseen. A zero never replaces what was told. */
+function use({ for_page: numbers }, sample) {
+  if (!numbers || sample || isExample()) return null;
+  const { me } = book();
+  const change = Object.entries(numbers).filter(([key, value]) => value != null && value !== me[key] && !(value === 0 && me[key]));
+  if (!change.length) return null;
+  const place = el("div", {}, el("h2", {}, t("spend.use.title")),
+    el("dl", { class: "sums tight" }, change.map(([key, value]) => row(t(`line.${key}`), value, { note: me[key] != null && t("spend.use.was", { amount: rupees(me[key]) }) }))),
+    button(t("spend.use"), () => {
+      putMe({ ...Object.fromEntries(change), ...("own_costs" in numbers && { costs: null }) }, "statement");
+      place.replaceChildren(el("p", { class: "pen" }, t("spend.used")));
+    }));
+  return place;
 }

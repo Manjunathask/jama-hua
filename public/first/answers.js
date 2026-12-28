@@ -5,7 +5,7 @@ import { runQuery } from "./query.js";
 import { line, signed } from "./say.js";
 import { explain } from "./steps.js";
 import { book, today } from "./store.js";
-import { lang, monthName, months, rupees, shortDate, t } from "./words.js";
+import { monthName, months, rupees, shortDate, t } from "./words.js";
 import { calm, nameOf } from "./sort.js";
 
 const toPage = { label: "ask.see_page", go: "page" };
@@ -34,15 +34,19 @@ function ownPage(me, plan) {
   return { lines, links: [toPage] };
 }
 
-export function canBuy({ price, monthly, thing }, me, plan) {
-  if (!price) return { lines: [line("answer.afford.price")], price: { thing, monthly } };
-  const result = afford({ price, monthly }, me, plan, today());
-  const values = Object.fromEntries(Object.entries({ ...result, price }).map(([key, value]) => [key, typeof value === "number" ? rupees(value) : value]));
+/** `wish` is { price, monthly, thing }. What is not known yet is asked for before any yes. */
+export function canBuy(wish, me, plan) {
+  if (!wish.price) return { lines: [line("answer.afford.price")], price: wish };
+  const result = afford(wish, me, plan, today());
+  if (result.state === "unknown") return { lines: [line("answer.afford.unknown")], ask: result.missing[0], wish };
+  if (result.state === "gap") {
+    return { lines: [result.left ? line("answer.afford.gap", { left: rupees(-result.left) }) : line("answer.afford.none")], links: [toPage] };
+  }
+  const values = Object.fromEntries(Object.entries({ ...result, price: wish.price }).map(([key, value]) => [key, typeof value === "number" ? rupees(value) : value]));
   if (result.months) Object.assign(values, { months: months(result.months), when: monthName(result.when) });
   const lines = [line(`answer.afford.${result.state}`, values)];
-  if (result.state === "monthly_yes" && result.short > 0) lines.push(line("answer.afford.monthly_safety", { short: values.short }));
   if (result.months && me.income !== "steady") lines.push(line("answer.uncertain"));
-  return { lines, links: result.state === "unknown" ? [{ label: "start.talk", go: "tell" }] : [toPage] };
+  return { lines, links: [toPage] };
 }
 
 /** What was asked for in words: "last month" as "in November 2026". */
@@ -63,7 +67,7 @@ function spending(query) {
   if (!rows.length) return { lines: [line("spend.answer.none")], secret: true };
   const total = rows.reduce((sum, row) => sum + row[direction], 0);
   const what = words || t(`sort.${category}`);
-  const base = { what, when: when(query, found.period), amount: rupees(total), n: rows.length };
+  const base = { what, when: when(query, found.now ?? found.period), amount: rupees(total), n: rows.length };
   if (op === "biggest") {
     const { biggest: row } = found;
     return { lines: [line("spend.answer.biggest", { amount: rupees(row[direction]), who: calm(nameOf(row)), date: shortDate(row.date) })], rows: [row], secret: true };
@@ -75,6 +79,9 @@ function spending(query) {
   return { lines: [line(`spend.answer.${key}`, base)], rows, secret: true };
 }
 
+/** Someone who asks about safety money also hears how much that is for them. */
+const own = (card, { safety }) => (card === "safety_money" && safety.target ? [line(safety.done ? "step.safety.done" : "step.safety", { target: rupees(safety.target) })] : []);
+
 /** `secret` answers come from the bank statement: they are not spoken without a yes. */
 export function answerTo(reply) {
   const { me } = book();
@@ -82,10 +89,10 @@ export function answerTo(reply) {
   switch (reply.kind) {
     case "next": return next(me, plan);
     case "page": return ownPage(me, plan);
-    case "afford": return canBuy({ price: reply.price?.rupees, monthly: reply.price?.monthly, thing: reply.price?.thing }, me, plan);
+    case "afford": return canBuy({ price: reply.price?.rupees, monthly: reply.price?.monthly ?? false, thing: reply.price?.thing }, me, plan);
     case "tax": return { lines: [line("answer.tax")], links: [toTax] };
     case "spending": return spending(reply.query);
-    case "idea": return { lines: [signed(reply.text, reply.sig)], links: [toCard(reply.card)] };
+    case "idea": return { lines: [signed(reply.text, reply.sig), ...own(reply.card, plan)], links: [toCard(reply.card)] };
     case "pick": return { lines: [line("answer.pick"), line("answer.pick_adviser")], links: [toCard(reply.card)].filter(Boolean) };
     case "hide": return { lines: [line("answer.hide")], links: [toTax] };
     case "scheme": case "scheme_loan": case "distress": case "who": return { lines: [line(`answer.${reply.kind}`)] };

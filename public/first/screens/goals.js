@@ -3,7 +3,7 @@ import { el } from "../../js/dom.js";
 import { FACTS } from "../facts.js";
 import { goal } from "../goals.js";
 import { amountField, button, link, pen, stuck } from "../parts.js";
-import { makePlan } from "../plan.js";
+import { goalsFit, makePlan } from "../plan.js";
 import { book, put, today } from "../store.js";
 import { has, monthName, number, rupees, t } from "../words.js";
 
@@ -30,15 +30,21 @@ export function goals({ redraw }) {
   return el("section", { class: "page" },
     el("h1", {}, t("goals.title")),
     el("p", {}, t("goals.why")),
-    plan.safety.short > 0 && el("p", { class: "strong" }, t("goals.after", { short: rupees(plan.safety.short) })),
     el("ul", { class: "goals" }, items.map((item, i) => {
       const sum = sums[i];
       const text = sum.left === 0 ? t("goals.reached") : sum.in_time ? t("goals.each", { amount: rupees(sum.a_month), when: monthName(item.by) }) : t("goals.late");
       return el("li", {}, el("div", { class: "row" }, el("span", { class: "strong" }, nameOf(item)), pen(number(item.amount))),
         el("p", {}, text), link(t("goals.remove"), () => save(items.filter((_, n) => n !== i))));
     })),
-    need > 0 && plan.left != null && el("p", { class: "pen says" }, t(need <= plan.left ? "goals.fits" : "goals.not_fit", { need: rupees(need), left: rupees(plan.left) })),
+    need > 0 && verdict(need, goalsFit(need, book().me, plan)),
     form((item) => save([...items, item]), items.length > 0));
+}
+
+/** Whether it fits, or what comes first. */
+function verdict(need, { state, left, short, card }) {
+  const values = { need: rupees(need), left: rupees(left ?? 0), short: rupees(short ?? 0), card: rupees(card ?? 0) };
+  return el("div", { class: "space-above" }, state === "short" && el("p", { class: "strong" }, t("goals.after", values)),
+    el("p", { class: "pen says first" }, t(`goals.${state}`, values)));
 }
 
 function form(add, more) {

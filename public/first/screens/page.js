@@ -3,12 +3,13 @@ import { el, icon } from "../../js/dom.js";
 import { everyMonth } from "../calendar.js";
 import { FACTS } from "../facts.js";
 import { button, inline, link, pen, question, reader, row, stuck } from "../parts.js";
+import { answered } from "../heard.js";
 import { makePlan } from "../plan.js";
 import { gained, note as remember, timeToLook } from "../progress.js";
 import { line } from "../say.js";
 import { explain, remind as reminderText, shown } from "../steps.js";
 import { book, giveBack, isExample, put, putMe, today } from "../store.js";
-import { dateName, monthName, months, number, pageDate, rupees, t } from "../words.js";
+import { dateName, monthName, months, pageDate, rupees, t } from "../words.js";
 
 const MONTHLY = ["comes_in", "own_costs", "sent_home", "emi", "already_saving"];
 const LYING = ["in_savings", "in_deposits", "invested", "card"];
@@ -18,7 +19,7 @@ export function page({ go, redraw }) {
   const { me, name, later } = book();
   const plan = makePlan(me, FACTS, today());
 
-  const write = (key) => (value) => { putMe({ [key]: value, ...(key === "own_costs" && { costs: null }) }); redraw(); };
+  const write = (key) => (value) => { putMe(answered(key, value)); redraw(); };
   let at = 0;
   function sum(key, look = "") {
     const isNew = written[key] !== me[key];
@@ -60,7 +61,7 @@ export function page({ go, redraw }) {
   const lasts = runway == null ? null : speakable(howLong(runway), "pen says");
 
   const steps = el("ol", { class: "steps" }, shown(plan.path, me).map((step) => {
-    if (step.state === "unknown") return unknown(step, write);
+    if (step.state === "unknown") return unknown(step, plan, write);
     const { title, why, how, working } = explain(step, me, plan);
     const open = step.state === "next";
     const paragraph = (text, look) => (open ? speakable(text, look) : el("p", { class: look }, text.text));
@@ -78,6 +79,7 @@ export function page({ go, redraw }) {
     top,
     el("dl", { class: "sums" }, known(LYING)),
     lasts,
+    plan.not_told.length > 0 && el("p", { class: "quiet small" }, t("page.not_counted", { list: plan.not_told.map((key) => t(`line.${key}`)).join(", ") })),
     grownSince(book().history),
     el("div", { class: "title-row" }, el("h2", {}, t("page.next")), reader(() => spoken.map(([text]) => text), (i) => spoken.forEach(([, node], n) => node.classList.toggle("reading", n === i)))),
     steps,
@@ -125,14 +127,15 @@ function remind(step, plan) {
 
 const more = (how) => el("details", { class: "how" }, el("summary", {}, t("page.how")), el("p", {}, how));
 
-function unknown(step, write) {
-  const key = ["cushion", "card"].includes(step.id) ? "card" : "in_savings";
-  if (step.id !== "card" && step.id !== "safety") return null;
-  const node = el("li", { class: "unknown" }, el("span", { class: "tick" }, "?"),
-    el("div", {}, el("p", { class: "title" }, t(key === "card" ? "step.unknown.card" : "step.unknown.savings")),
-      key === "card" && el("p", {}, t("step.unknown.why")),
-      link(t("step.unknown.tell"), (event) => { event.target.replaceWith(question(key, write(key))); })));
-  return node;
+/** A step that waits for an answer. The question is asked right there. */
+function unknown({ id }, plan, write) {
+  const key = id === "card" ? "card" : id === "safety" ? "in_savings" : plan.missing[0];
+  if (!key || (id === "free" && key === "card")) return null;
+  const title = id === "free" ? t("step.unknown.free") : t(id === "card" ? "step.unknown.card" : "step.unknown.savings");
+  const why = id === "free" ? t("step.unknown.free_why") : id === "card" && t("step.unknown.why");
+  return el("li", { class: "unknown" }, el("span", { class: "tick" }, "?"),
+    el("div", {}, el("p", { class: "title" }, title), why && el("p", {}, why),
+      link(t("step.unknown.tell"), (event) => event.target.replaceWith(question(key, write(key))))));
 }
 
 function sleeping({ sleeping: money }) {

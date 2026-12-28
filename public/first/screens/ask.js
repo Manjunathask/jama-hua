@@ -2,17 +2,19 @@
 import { el } from "../../js/dom.js";
 import { answerTo, canBuy } from "../answers.js";
 import { FACTS } from "../facts.js";
-import { button, composer, link, reader, tell as announce } from "../parts.js";
+import { answered } from "../heard.js";
+import { button, composer, link, question as note, reader, tell as announce } from "../parts.js";
 import { makePlan } from "../plan.js";
 import * as server from "../server.js";
-import { cardValues } from "../steps.js";
-import { book, today } from "../store.js";
-import { amountIn, lang, rupees, shortDate, t } from "../words.js";
 import { calm, nameOf } from "../sort.js";
+import { book, putMe, today } from "../store.js";
+import { LANGUAGES, amountIn, inLanguage, lang, rupees, shortDate, t } from "../words.js";
 
 const talk = [];
 let waitingForPrice = null;
 let current = null;
+// Counts up when the talk is cleared, so that a late answer can't bring it back.
+let epoch = 0;
 
 /** What the round button in the bar does while this screen is open. */
 export const talkNow = () => current?.start();
@@ -20,9 +22,15 @@ export const talkNow = () => current?.start();
 export function forgetTalk() {
   talk.length = 0;
   waitingForPrice = null;
+  epoch++;
 }
 
 const TRY = ["next", "afford", "idea", "tax", "spending"];
+
+const wishOf = (wish) => {
+  const { me } = book();
+  return canBuy(wish, me, makePlan(me, FACTS, today()));
+};
 
 export function ask({ go }) {
   const thread = el("div", { class: "thread", "aria-live": "polite" });
@@ -31,47 +39,64 @@ export function ask({ go }) {
     el("p", { class: "quiet" }, t("ask.try")),
     TRY.map((key) => button(t(`ask.try.${key}`), () => mic.send(t(`ask.try.${key}`)), "chip")));
 
+  /** Answers in the language that was spoken, if it is one of ours. */
   async function question(words, spoken = null) {
-    const answer = await find(words);
-    const entry = { words, ...answer };
+    const mine = epoch;
+    const tongue = LANGUAGES.some(({ code }) => code === spoken) ? spoken : lang();
+    const reply = await understand(words, tongue);
+    const entry = await inLanguage(tongue, () => ({ words, ...reply() }));
+    if (mine !== epoch) return;
+    add(entry, spoken);
+  }
+
+  function add(entry, spoken) {
     talk.push(entry);
     const node = show(entry);
     thread.append(node);
     tries.hidden = true;
     node.scrollIntoView({ block: "start", behavior: "smooth" });
-    announce(answer.lines.map((line) => line.text).join(" "));
-    if (spoken && !answer.secret) node.querySelector(".read")?.play();
+    announce(entry.lines.map((line) => line.text).join(" "));
+    if (spoken) node.querySelector(".reader").play();
   }
 
-  async function find(words) {
+  /** Gives back a function that writes the answer, once the language is set. */
+  async function understand(words, tongue) {
     if (waitingForPrice) {
-      const thing = waitingForPrice;
+      const wish = waitingForPrice;
       waitingForPrice = null;
-      const typed = amountIn(words);
-      const rupeesNamed = typed ?? (await server.tell(words, null)).amounts[0]?.rupees;
-      const { me } = book();
-      if (rupeesNamed) return canBuy({ ...thing, price: rupeesNamed }, me, makePlan(me, FACTS, today()));
+      const price = amountIn(words) ?? (await server.tell(words, null)).amounts[0]?.rupees;
+      if (price) return () => wishOf({ ...wish, price });
     }
-    const reply = await server.ask({ said: words, lang: lang(), today: today(), statement: Boolean(book().statement), facts: cardValues() });
-    if (reply.kind === "repeat" && talk.length) {
-      const { words: _, ...again } = talk.at(-1);
-      return again;
-    }
-    const answer = answerTo(reply);
-    waitingForPrice = answer.price ?? null;
-    return answer;
+    const reply = await server.ask({ said: words, lang: tongue, today: today(), statement: Boolean(book().statement) });
+    if (reply.kind === "repeat" && talk.length) return () => ({ ...talk.at(-1), words });
+    return () => {
+      const answer = answerTo(reply);
+      waitingForPrice = answer.price ?? null;
+      return answer;
+    };
   }
 
-  function show({ words, lines, links = [], rows, secret }) {
+  function show(entry) {
+    const { words, lines, links = [], rows, secret, ask: key, wish } = entry;
     const texts = lines.map((line) => el("p", {}, line.text));
-    const read = reader(lines, (i) => texts.forEach((node, n) => node.classList.toggle("reading", n === i)));
-    return el("article", { class: "answer" },
+    const mark = (i) => texts.forEach((node, n) => node.classList.toggle("reading", n === i));
+    const read = secret ? reader(lines, mark, "statement") : reader(lines, mark);
+    // Before a yes, the one thing that could change it is asked right here.
+    const missing = key && note(key, (value) => {
+      putMe(answered(key, value));
+      talk.splice(talk.indexOf(entry), 1);
+      node.remove();
+      add({ words, ...wishOf(wish) }, null);
+    });
+    const node = el("article", { class: "answer" },
       el("p", { class: "asked" }, words),
       texts,
+      missing,
       el("div", { class: "answer-links" },
         rows?.length > 1 && el("details", { class: "how" }, el("summary", {}, t("spend.show_rows")), list(rows)),
-        secret ? aloud(read) : read,
+        read,
         links.filter(Boolean).map(({ label, go: where, ready }) => link(ready ? label : t(label), () => go(where)))));
+    return node;
   }
 
   thread.append(...talk.map(show));
@@ -83,17 +108,6 @@ export function ask({ go }) {
   tries.hidden = talk.length > 0;
   current = mic;
   return el("section", { class: "page asking" }, el("h1", {}, t("ask.title")), el("p", { class: "quiet" }, t("ask.hint")), thread, tries, mic);
-}
-
-/** Sentences from the bank statement are read aloud only after a yes. */
-function aloud(read) {
-  const ask = read.cloneNode(true);
-  ask.addEventListener("click", () => {
-    const yes = button(t("spend.aloud.yes"), () => { box.replaceWith(read); read.play(); }, "chip strong");
-    const box = el("div", { class: "consent" }, el("p", {}, t("spend.aloud")), yes);
-    ask.replaceWith(box);
-  });
-  return ask;
 }
 
 export const list = (rows) =>

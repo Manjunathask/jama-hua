@@ -109,11 +109,11 @@ test("calendar periods cross years and include today, compare against preceding 
   assert.equal(query("total", "last_month", { category: "cash" }).total, 2000);
   assert.equal(query("total", "last_month", { category: "refund", direction: "in" }).total, 250);
   assert.deepEqual(query("compare", "last_month", { category: "snacks" }),
-    { previous: 20, current: 21, change: 1, rows: [rows[2], rows[8]], period: { from: "2026-11", to: "2026-12" } });
+    { previous: 20, current: 21, change: 1, rows: [rows[2], rows[8]], period: { from: "2026-11", to: "2026-12" }, now: { from: "2026-12", to: "2026-12" } });
   assert.deepEqual(query("compare", "last_days", {}, { days: 3 }),
-    { previous: 400, current: 115, change: -285, rows: rows.slice(14, 17), period: { from: "2026-12-29", to: today } });
+    { previous: 400, current: 115, change: -285, rows: rows.slice(14, 17), period: { from: "2026-12-29", to: today }, now: { from: "2027-01-01", to: today } });
   assert.deepEqual(query("compare", "all"), {
-    previous: 8230, current: 10626, change: 2396, period: { from: "2026-11", to: "2026-12" },
+    previous: 8230, current: 10626, change: 2396, period: { from: "2026-11", to: "2026-12" }, now: { from: "2026-12", to: "2026-12" } ,
     rows: [2, 3, 5, 6, 8, 9, 10, 13, 14].map(i => rows[i]),
   });
 });
