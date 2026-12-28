@@ -1,0 +1,21 @@
+# Secrets. Never commit these.
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Vercel and Node
+.vercel/
+node_modules/
+
+# Local work
+.wt/
+*.log
+eval/out/
+.DS_Store
