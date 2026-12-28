@@ -40,8 +40,8 @@ def _month_line(m: MonthResult) -> str:
     month = month_name("en-IN", m.month, with_year=True)
     cut = f"PF cut {amount(m.cut)}. " if m.cut else ""
     if m.state == "short":
-        return f"{month} — {cut}I found only {amount(m.arrived)} in my passbook."
-    return f"{month} — {cut}I could not find a deposit in my passbook."
+        return f"{month}: {cut}I found only {amount(m.arrived)} in my passbook."
+    return f"{month}: {cut}I could not find a deposit in my passbook."
 
 
 def letter(result: CheckResult, to: Literal["employer", "epfo"], note: str = "") -> tuple[str, list[str]]:
