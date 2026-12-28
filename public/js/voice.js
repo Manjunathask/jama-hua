@@ -8,8 +8,11 @@ const NOTHING = "data:audio/wav;base64,UklGRiUAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 const LONGEST_QUESTION = 20_000;
 
 let recorded;
+let live = false;
 let turn = 0;
 const sounds = new Map();
+
+export const allowLive = (yes) => (live = yes);
 
 // iPhones play sound only through an element that was first started by a tap.
 export function wakeVoice() {
@@ -32,7 +35,7 @@ const recordings = () =>
 async function find(line) {
   const file = (await recordings())[await keyOf(line)];
   if (file) return `/audio/${file}`;
-  if (!line.sig) return null;
+  if (!line.sig || !live) return null;
   return URL.createObjectURL(await api.speech(line));
 }
 

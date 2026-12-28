@@ -1,27 +1,39 @@
+"""Every language says the same things, with the same blanks to fill in."""
+
 import json
 from pathlib import Path
 from string import Formatter
 
 import pytest
 
-STRINGS = Path(__file__).resolve().parents[1] / "app" / "strings"
+from app.schemas import LANGS
+
+ROOT = Path(__file__).resolve().parents[1]
+SPOKEN = ROOT / "app" / "strings"
+ON_SCREEN = ROOT / "public" / "strings"
 
 
-def placeholders(text: str) -> set[str]:
+def blanks(text: str) -> set[str]:
     assert isinstance(text, str) and text.strip()
     return {field for _, field, _, _ in Formatter().parse(text) if field is not None}
 
 
-@pytest.mark.parametrize("path", sorted(STRINGS.glob("*.json")), ids=lambda path: path.name)
-def test_language_matches_english(path: Path):
-    english = json.loads((STRINGS / "en-IN.json").read_text(encoding="utf-8"))
-    strings = json.loads(path.read_text(encoding="utf-8"))
+def read(folder: Path, lang: str) -> dict:
+    return json.loads((folder / f"{lang}.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("folder", [SPOKEN, ON_SCREEN], ids=["spoken", "on screen"])
+def test_language_matches_english(folder: Path, lang: str):
+    english, strings = read(folder, "en-IN"), read(folder, lang)
     assert strings.keys() == english.keys()
-    assert isinstance(strings["months"], list)
-    assert len(strings["months"]) == 12
     for key, original in english.items():
-        if key == "months":
-            for name, expected in zip(strings[key], original, strict=True):
-                assert placeholders(name) == placeholders(expected), key
-        else:
-            assert placeholders(strings[key]) == placeholders(original), key
+        if key != "months":
+            assert blanks(strings[key]) == blanks(original), key
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_twelve_months(lang: str):
+    months = read(SPOKEN, lang)["months"]
+    assert len(months) == len(set(months)) == 12
+    assert all(name.strip() and not blanks(name) for name in months)

@@ -288,7 +288,7 @@ small {
 }
 
 .checked .question {
-  font-size: clamp(43px, 7.6vw, 104px);
+  font-size: clamp(38px, 7.6vw, 104px);
   line-height: 1.14;
   letter-spacing: -0.015em;
 }
@@ -496,7 +496,7 @@ small {
 .answer {
   display: grid;
   gap: 34px;
-  padding-bottom: 220px !important;
+  padding-bottom: 150px !important;
 }
 
 .book {
@@ -561,7 +561,8 @@ small {
   justify-self: end;
   font-weight: 600;
   color: var(--stamp);
-  padding-top: 6px;
+  margin-top: 10px;
+  padding-top: 4px;
   border-top: 2px solid var(--stamp);
 }
 
@@ -680,27 +681,25 @@ small {
   background: var(--slip);
   border-top: 1.5px solid var(--rule);
   padding: 12px var(--edge) calc(14px + env(safe-area-inset-bottom));
-  display: grid;
-  gap: 10px;
-}
-
-.tapped {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 22px;
-}
-
-.tapped button {
-  min-height: 44px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  font-size: 17px;
-}
-
-.speak-row {
   display: flex;
   align-items: center;
   gap: 16px;
+}
+
+.tapped {
+  margin-top: 30px;
+}
+
+.tapped button {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  border-top: 1.5px solid var(--rule);
+  font-weight: 600;
+}
+
+.tapped button:last-child {
+  border-bottom: 1.5px solid var(--rule);
 }
 
 .mic,
@@ -784,6 +783,10 @@ dialog {
   overflow: auto;
 }
 
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
 dialog.small {
   width: min(92vw, 460px);
   height: fit-content;
@@ -864,11 +867,15 @@ figure > canvas {
   position: absolute;
   inset-inline: 0;
   padding: 0;
-  line-height: 0;
+  display: grid;
+  justify-items: center;
 }
 
-.no-line.over::first-line {
-  line-height: 1;
+.no-line.over span {
+  background: var(--paper);
+  padding: 0 12px;
+  line-height: 1.2;
+  transform: translateY(calc(-50% - 1px));
 }
 
 .sheet {
@@ -949,13 +956,6 @@ figure > canvas {
     grid-template-columns: 1fr 1fr;
     gap: 44px;
   }
-
-  .ask-bar {
-    display: flex;
-    flex-direction: row-reverse;
-    justify-content: space-between;
-    align-items: center;
-  }
 }
 
 @media (min-width: 1040px) {
@@ -970,8 +970,8 @@ figure > canvas {
 
   .head,
   .row {
-    grid-template-columns: 1.25fr 0.9fr 1fr 158px;
-    gap: 0 18px;
+    grid-template-columns: minmax(136px, 1fr) 98px 98px 156px;
+    gap: 0 16px;
   }
 
   .head {
@@ -988,7 +988,7 @@ figure > canvas {
 
   .month {
     grid-column: 1;
-    font-size: 28px;
+    font-size: 26px;
   }
 
   .figure small {
@@ -1000,7 +1000,7 @@ figure > canvas {
   }
 
   .figure b {
-    font-size: 19px;
+    font-size: 18px;
   }
 
   .mark {

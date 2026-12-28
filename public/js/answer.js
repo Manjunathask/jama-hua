@@ -86,6 +86,13 @@ export async function printPage(result, open) {
   return { page, finished };
 }
 
+function keepInView(sentence) {
+  if (!sentence) return;
+  const { top, bottom } = sentence.getBoundingClientRect();
+  const hidden = top < 70 || bottom > innerHeight - 130;
+  if (hidden) sentence.scrollIntoView({ block: "center", behavior: stillness() ? "auto" : "smooth" });
+}
+
 export function sentences(lines) {
   const main = MAIN_LINES.find((id) => lines.some((line) => line.id === id));
   const list = el(
@@ -93,6 +100,9 @@ export function sentences(lines) {
     { class: "sentences", "aria-live": "polite" },
     lines.map((line) => el("p", { class: line.id === main ? "main" : "" }, line.text)),
   );
-  const follow = (n) => [...list.children].forEach((p, i) => p.classList.toggle("spoken", i === n));
+  const follow = (n) => {
+    [...list.children].forEach((p, i) => p.classList.toggle("spoken", i === n));
+    keepInView(list.children[n]);
+  };
   return { list, follow };
 }

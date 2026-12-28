@@ -4,7 +4,7 @@ import { el, icon } from "./dom.js";
 import { lang, t } from "./i18n.js";
 import { listen, say } from "./voice.js";
 
-export async function openLetter(token) {
+export async function openLetter(token, live) {
   const dialog = el("dialog", { class: "letter", "aria-label": t("message_title") });
   dialog.addEventListener("close", () => dialog.remove());
   document.body.append(dialog);
@@ -66,17 +66,18 @@ export async function openLetter(token) {
       native.length
         ? [el("button", { class: "link", type: "button", on: { click: () => say(message.native, follow) } }, icon("speaker"), t("listen")), native]
         : el("p", { class: "hint" }, t("message_native_failed")));
-    dialog.replaceChildren(
+    dialog.replaceChildren(...[
       head(),
       el("div", { class: "both" },
         el("section", { class: "sheet", lang: "en" }, el("h3", {}, message.subject), message.body.split("\n\n").map((p) => el("p", {}, p))),
         hers),
-      addWords(),
+      live && addWords(),
       el("div", { class: "choices" },
         el("a", { class: "first", href: `https://wa.me/?text=${encodeURIComponent(text)}`, target: "_blank", rel: "noopener" }, t("share")),
         copy,
         el("button", { class: "second", type: "button", on: { click: () => print() } }, t("print"))),
-      el("p", { class: "hint" }, t("nothing_sent")));
+      el("p", { class: "hint" }, t("nothing_sent")),
+    ].filter(Boolean));
   }
 
   await write();

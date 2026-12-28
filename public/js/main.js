@@ -11,7 +11,7 @@ import { openProof } from "./proof.js";
 import { questionParts } from "./questions.js";
 import { isMuted, setMuted, thud, wake } from "./sound.js";
 import { stamp } from "./stamp.js";
-import { hush, listen, say, wakeVoice } from "./voice.js";
+import { allowLive, hush, listen, say, wakeVoice } from "./voice.js";
 
 const screen = document.getElementById("screen");
 const tools = document.getElementById("tools");
@@ -121,11 +121,12 @@ async function answer() {
   const talk = el("div", { class: "talk" });
   const speakAgain = el("button", { class: "again", type: "button", on: { click: () => say(lines, follow) } }, icon("again"), t("hear_again"));
   const canWrite = ["missing", "short"].includes(result.verdict);
-  const write = canWrite && el("button", { class: "first", type: "button", on: { click: () => openLetter(token) } }, icon("pen"), t("write_message"));
-  const side = el("div", { class: "side" }, list, el("div", { class: "choices" }, speakAgain, write), talk, otherPapers());
+  const write = canWrite && el("button", { class: "first", type: "button", on: { click: () => openLetter(token, state.live) } }, icon("pen"), t("write_message"));
+  const { bar, tapped } = asking(token, talk);
+  const side = el("div", { class: "side" }, list, el("div", { class: "choices" }, speakAgain, write), tapped, talk, otherPapers());
 
   if (result.verdict === "cannot_tell") {
-    show(el("section", { class: "answer stuck" }, side), askBar(token, talk));
+    show(el("section", { class: "answer stuck" }, side), bar);
     return say(lines, follow);
   }
   side.classList.add("later");
@@ -137,7 +138,7 @@ async function answer() {
         page,
         el("p", { class: "hint" }, state.madeUp && el("b", {}, t("made_up"), ". "), t("tap_a_month"))),
       side),
-    askBar(token, talk));
+    bar);
   await finished;
   if (!side.isConnected) return;
   side.classList.remove("later");
@@ -146,7 +147,7 @@ async function answer() {
 
 // --- Asking about it ------------------------------------------------------------------
 
-function askBar(token, talk) {
+function asking(token, talk) {
   const label = el("span", {}, t("ask_hint"));
   const button = el("button", { class: "mic", type: "button", "aria-label": t("ask") }, icon("mic"));
   let session = null;
@@ -158,9 +159,8 @@ function askBar(token, talk) {
       const reply = await api.ask({ token, lang: lang(), ...question });
       const { list, follow } = sentences(reply.lines);
       talk.prepend(el("div", { class: "exchange" }, reply.heard && el("p", { class: "heard" }, t("you_asked", { question: reply.heard })), list));
-      talk.firstChild.scrollIntoView({ block: "center", behavior: stillness() ? "auto" : "smooth" });
       say(reply.lines, follow);
-      if (reply.open_letter) openLetter(token);
+      if (reply.open_letter) openLetter(token, state.live);
       label.textContent = t("ask_hint");
     } catch (problem) {
       label.textContent = t(`error_${problem.code ?? "upstream"}`);
@@ -183,10 +183,10 @@ function askBar(token, talk) {
     button.classList.remove("on");
   });
 
-  const tapped = [["what_now", "tap_what_now"], ["why_missing", "tap_why"], ["are_you_sure", "tap_sure"]];
-  return el("div", { class: "ask-bar" },
-    el("div", { class: "tapped" }, tapped.map(([intent, key]) => el("button", { type: "button", on: { click: () => put({ intent }) } }, t(key)))),
-    state.live && el("div", { class: "speak-row" }, button, label));
+  const questions = [["what_now", "tap_what_now"], ["why_missing", "tap_why"], ["are_you_sure", "tap_sure"]];
+  const tapped = el("div", { class: "tapped" },
+    questions.map(([intent, key]) => el("button", { type: "button", on: { click: () => put({ intent }) } }, t(key))));
+  return { tapped, bar: state.live ? el("div", { class: "ask-bar" }, button, label) : null };
 }
 
 // --- Begin ------------------------------------------------------------------------------
@@ -197,4 +197,5 @@ const [health, examples] = await Promise.all([
   useLanguage(localStorage.getItem("lang") ?? "en-IN"),
 ]);
 Object.assign(state, { live: health.live, examples });
+allowLive(health.live);
 start();
