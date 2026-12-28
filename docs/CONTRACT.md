@@ -46,7 +46,8 @@ We never ask Document AI for net pay, bank details, address or Aadhaar.
 - Both UANs clear and different, or both names clear and plainly different: reason `different_person`.
 - Both member IDs clear and different: reason `different_account`. The person cannot override this. The same company can give one worker two member IDs.
 - Member IDs not both clear, and company names plainly different: ask `same_employer`. If the answer is no, the reason is `different_employer`.
-- Ignore case, punctuation, spacing and words such as Pvt, Ltd, Private, Limited, M/s when comparing names. Allow initials and a different word order.
+- Ignore case, punctuation, spacing and words such as Pvt, Ltd, Private, Limited, M/s when comparing names. Allow initials and a different word order. Usual spellings of one name count as the same: Savitha and Savita, Lakshmi and Laxmi. Kavitha and Savitha do not.
+- If both UANs are clear and equal, the names are not compared.
 
 **3. Were all rows read?**
 - If the printed yearly total of employee contributions is clear, the contribution rows must add up to it. If they do not, the reason is `rows_do_not_add_up`. If they do, the rows are proved complete.
