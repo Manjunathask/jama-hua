@@ -101,7 +101,8 @@ small { font-size: 16px; }
 .tick { position: absolute; left: -44px; top: 6px; width: 21px; height: 21px; border: 2px solid var(--ink); border-radius: 3px; background: var(--paper); font: 700 18px / 18px var(--pen); color: var(--ink); text-align: center; }
 .done > .tick::after { content: ""; position: absolute; left: 4px; top: -8px; width: 9px; height: 20px; border: solid var(--ink); border-width: 0 3px 3px 0; transform: rotate(40deg) skew(6deg); }
 .steps .done .title, .steps .later .title { font-weight: 500; color: var(--quiet); }
-.steps .next .title { width: fit-content; font-weight: 700; padding: 0 5px; margin-left: -5px; background: linear-gradient(transparent 10%, var(--marker) 10% 88%, transparent 88%) 0 0 / 100% 100% no-repeat; animation: mark 0.7s 0.9s both ease-out; }
+.steps .next .title { font-weight: 700; }
+.marked { padding: 4px 5px; margin-left: -5px; background: linear-gradient(var(--marker), var(--marker)) 0 0 / 100% 100% no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone; animation: mark 0.7s 0.9s both ease-out; }
 @keyframes mark { from { background-size: 0 100%; } }
 .urgent > .tick { border-color: var(--red); color: var(--red); }
 .working { font-size: 21px; font-weight: 400; color: var(--ink) !important; }

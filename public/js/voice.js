@@ -54,11 +54,13 @@ function soundOf(line) {
   return sounds.get(key);
 }
 
+/** Plays a sound to its end. False if the browser did not let it play. */
 const play = (url) =>
   new Promise((done) => {
-    player.onended = player.onerror = player.onpause = done;
+    player.onended = player.onpause = () => done(true);
+    player.onerror = () => done(false);
     player.src = url;
-    player.play().catch(done);
+    player.play().catch(() => done(false));
   });
 
 /** Forgets every sentence that was spoken. */
@@ -84,7 +86,7 @@ export async function say(lines, onLine = () => {}) {
     if (mine !== turn) return;
     if (lines[i + 1] && !isMuted()) soundOf(lines[i + 1]);
     // Without sound, stay on each sentence long enough to read it.
-    await (url ? play(url) : wait(900 + line.text.length * 45));
+    if (!(url && (await play(url))) && mine === turn) await wait(900 + line.text.length * 45);
     if (mine !== turn) return;
     await wait(180);
   }

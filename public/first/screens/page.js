@@ -59,6 +59,7 @@ export function page({ go, redraw }) {
     const open = step.state === "next";
     const paragraph = (text, look) => (open ? speakable(text, look) : el("p", { class: look }, text.text));
     const heading = paragraph(title, "title");
+    if (open) heading.replaceChildren(el("span", { class: "marked" }, title.text));
     const body = [why.map((text) => paragraph(text)), working && el("p", { class: "pen working" }, working), open && how && more(how)];
     return el("li", { class: step.state }, el("span", { class: "tick" }), open ? el("div", {}, heading, body) : el("details", {}, el("summary", {}, heading), body));
   }));
