@@ -130,7 +130,7 @@ We say nothing about the employer's own share. The rules for it have too many ex
 
 - `paper_id` is the Sarvam job ID and the kind, signed by the server, good for one hour. The server keeps nothing in memory between requests, because Vercel may answer the next request from another machine.
 - `token` holds the whole `CheckResult`, signed by the server, good for 12 hours. `/api/ask` and `/api/letter` accept only a token, so a changed result cannot become a letter.
-- `sig` is the server's signature of one sentence and its language. `/api/speech` refuses any other text.
+- `sig` is the server's signature of one sentence and its language. `/api/speech` refuses any other text. The note has a `sig` too, and `/api/letter` takes it only with that signature (`note_sig`). So nobody can use the app as a free translator or voice service.
 - A request is at most 4 MB in all. Recordings are at most 25 seconds.
 - Errors are `{"error": "<code>"}` with a fitting HTTP status. Codes: `too_big`, `wrong_type`, `bad_request`, `limit_reached`, `no_credit`, `not_configured`, `could_not_read`, `could_not_hear`, `bad_signature`, `expired`, `upstream`.
 - Every route sends `Cache-Control: no-store`. Nothing from a paper, a voice or a letter is ever logged.

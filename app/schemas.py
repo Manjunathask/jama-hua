@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Generic, Literal, TypeVar
+from typing import Annotated, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 CLEAR_AT = 0.80
 MAX_PAYSLIPS = 6
 MAX_PAGES = 3
+MAX_NAME = 120
+MAX_CODE = 64
 MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
 
 LANGS = (
@@ -38,7 +40,9 @@ Lang = Literal[
     "pa-IN",
     "od-IN",
 ]
-Month = str  # "YYYY-MM"
+Month = Annotated[str, StringConstraints(max_length=7)]  # "YYYY-MM"
+Name = Annotated[str, StringConstraints(max_length=MAX_NAME)]
+Code = Annotated[str, StringConstraints(max_length=MAX_CODE)]
 
 T = TypeVar("T")
 
@@ -64,7 +68,7 @@ class Read(Model, Generic[T]):
     """One value read from a paper."""
 
     value: T | None = None
-    raw: str | None = None
+    raw: Annotated[str, StringConstraints(max_length=200)] | None = None
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     confirmed: bool = False
     box: Box | None = None
@@ -75,12 +79,12 @@ class Read(Model, Generic[T]):
 
 
 class Payslip(Model):
-    id: str
-    employee_name: Read[str] = Field(default_factory=Read)
-    employer_name: Read[str] = Field(default_factory=Read)
-    uan: Read[str] = Field(default_factory=Read)
-    member_id: Read[str] = Field(default_factory=Read)
-    wage_month: Read[str] = Field(default_factory=Read)
+    id: Code
+    employee_name: Read[Name] = Field(default_factory=Read)
+    employer_name: Read[Name] = Field(default_factory=Read)
+    uan: Read[Code] = Field(default_factory=Read)
+    member_id: Read[Code] = Field(default_factory=Read)
+    wage_month: Read[Month] = Field(default_factory=Read)
     pf_cut: Read[int] = Field(default_factory=Read)
     vpf_cut: Read[int] = Field(default_factory=Read)
 
@@ -90,8 +94,8 @@ RowKind = Literal["contribution", "interest", "withdrawal", "transfer", "opening
 
 class PassbookRow(Model):
     kind: RowKind = "other"
-    wage_month: Read[str] = Field(default_factory=Read)
-    due_month: Read[str] = Field(default_factory=Read)
+    wage_month: Read[Month] = Field(default_factory=Read)
+    due_month: Read[Month] = Field(default_factory=Read)
     credited_on: Read[date] = Field(default_factory=Read)
     employee_share: Read[int] = Field(default_factory=Read)
     employer_share: Read[int] = Field(default_factory=Read)
@@ -100,13 +104,13 @@ class PassbookRow(Model):
 
 
 class Passbook(Model):
-    id: str
+    id: Code
     pages: int = Field(default=1, ge=1, le=MAX_PAGES)
-    member_name: Read[str] = Field(default_factory=Read)
-    establishment_name: Read[str] = Field(default_factory=Read)
-    uan: Read[str] = Field(default_factory=Read)
-    member_id: Read[str] = Field(default_factory=Read)
-    financial_year: Read[str] = Field(default_factory=Read)  # "2026-2027"
+    member_name: Read[Name] = Field(default_factory=Read)
+    establishment_name: Read[Name] = Field(default_factory=Read)
+    uan: Read[Code] = Field(default_factory=Read)
+    member_id: Read[Code] = Field(default_factory=Read)
+    financial_year: Read[Code] = Field(default_factory=Read)  # "2026-2027"
     printed_on: Read[date] = Field(default_factory=Read)
     total_employee_share: Read[int] = Field(default_factory=Read)
     rows: list[PassbookRow] = Field(default_factory=list, max_length=60)
@@ -287,11 +291,13 @@ class AskReply(Model):
 class NoteReply(Model):
     heard: str
     english: str
+    sig: str
 
 
 class LetterRequest(Model):
     token: str
     note: str = Field(default="", max_length=1200)
+    note_sig: str = ""
     to: Literal["employer", "epfo"] = "employer"
     lang: Lang = "en-IN"
 

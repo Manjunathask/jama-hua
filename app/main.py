@@ -70,7 +70,7 @@ signer = Signer(secret_from(settings.api_key))
 sarvam = Sarvam(api_key=settings.api_key) if settings.api_key else None
 reads_by_visitor = Limiter(settings.reads_per_hour, HOUR)
 reads_by_all = Limiter(settings.reads_per_day_for_everyone, DAY)
-small_calls = Limiter(120, HOUR)
+small_calls = Limiter(60, HOUR)
 spoken: OrderedDict[tuple[str, str], bytes] = OrderedDict()
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -259,9 +259,9 @@ async def note(request: Request, audio: Annotated[UploadFile, File()], lang: Ann
     sound = await sound_of(audio)
     if lang == "en-IN":
         heard = await service().hear(*sound, lang)
-        return NoteReply(heard=heard, english=heard)
+        return NoteReply(heard=heard, english=heard, sig=signer.sign_line(heard, "note"))
     heard, english = await asyncio.gather(service().hear(*sound, lang), service().hear(*sound, lang, english=True))
-    return NoteReply(heard=heard, english=english)
+    return NoteReply(heard=heard, english=english, sig=signer.sign_line(english, "note"))
 
 
 def numbers_in(text: str) -> list[str]:
@@ -282,6 +282,8 @@ async def in_language(paragraph: str, lang: Lang) -> str:
 @app.post("/api/letter")
 async def write_letter(request: Request, wanted: LetterRequest) -> LetterReply:
     result = open_result(wanted.token)
+    if wanted.note and not signer.check_line(wanted.note, "note", wanted.note_sig):
+        raise Refused("bad_signature")
     try:
         subject, paragraphs = letter(result, wanted.to, wanted.note)
     except NothingToWrite:

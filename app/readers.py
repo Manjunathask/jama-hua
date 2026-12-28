@@ -7,7 +7,7 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
-from app.schemas import MAX_PAGES, Box, Passbook, PassbookRow, Payslip, Read, RowKind
+from app.schemas import MAX_CODE, MAX_NAME, MAX_PAGES, Box, Passbook, PassbookRow, Payslip, Read, RowKind
 
 PaperKind = Literal["payslip", "passbook"]
 
@@ -126,7 +126,11 @@ def _uan(text: str) -> str | None:
 
 
 def _member_id(text: str) -> str | None:
-    return re.sub("[^A-Z0-9]", "", text.upper()) or None
+    return re.sub("[^A-Z0-9]", "", text.upper())[:MAX_CODE] or None
+
+
+def _name(text: str) -> str:
+    return " ".join(text.split())[:MAX_NAME]
 
 
 def _dict(value: object) -> dict:
@@ -210,7 +214,7 @@ class _Fields:
         score = _number(annotation.get("confidence")) or 0
         return Read(
             value=value,
-            raw=text,
+            raw=text and text[:200],
             confidence=score if value is not None and 0 <= score <= 1 else 0,
             box=next(_boxes(annotation), None),
         )
@@ -220,8 +224,8 @@ def to_payslip(raw: dict, paper_id: str) -> Payslip:
     fields = _Fields(_dict(raw).get("result"), _dict(raw).get("annotations"))
     return Payslip(
         id=paper_id,
-        employee_name=fields.read("employee_name"),
-        employer_name=fields.read("employer_name"),
+        employee_name=fields.read("employee_name", _name),
+        employer_name=fields.read("employer_name", _name),
         uan=fields.read("uan", _uan),
         member_id=fields.read("member_id", _member_id),
         wage_month=fields.read("wage_month", _month),
@@ -282,8 +286,8 @@ def to_passbook(raw: dict, paper_id: str, pages: int) -> Passbook:
     return Passbook(
         id=paper_id,
         pages=pages if type(pages) is int and 1 <= pages <= MAX_PAGES else 1,
-        member_name=fields.read("member_name"),
-        establishment_name=fields.read("establishment_name"),
+        member_name=fields.read("member_name", _name),
+        establishment_name=fields.read("establishment_name", _name),
         uan=fields.read("uan", _uan),
         member_id=fields.read("member_id", _member_id),
         financial_year=fields.read("financial_year", _year),

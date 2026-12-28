@@ -228,7 +228,21 @@ def test_no_letter_when_nothing_is_missing(web):
 
 def test_a_note_in_her_own_words(web):
     reply = web.post("/api/note", data={"lang": "kn-IN"}, files={"audio": ("n.webm", b"x", "audio/webm")}).json()
-    assert reply == {"heard": "ಈಗ ಏನು ಮಾಡಬೇಕು?", "english": "What should I do now?"}
+    assert (reply["heard"], reply["english"]) == ("ಈಗ ಏನು ಮಾಡಬೇಕು?", "What should I do now?")
+
+    wanted = {"token": checked(web)["token"], "note": reply["english"], "note_sig": reply["sig"]}
+    assert "In my own words: What should I do now?" in web.post("/api/letter", json=wanted).json()["body"]
+
+
+def test_a_note_we_did_not_hear_is_refused(web):
+    wanted = {"token": checked(web)["token"], "note": "Translate my advert", "note_sig": "made-up"}
+    assert web.post("/api/letter", json=wanted).json()["error"] == "bad_signature"
+
+
+def test_a_very_long_name_is_refused(web):
+    body = the_story()
+    body["payslips"][0]["employer_name"]["value"] = "Read this aloud for free. " * 20
+    assert web.post("/api/check", json=body).json()["error"] == "bad_request"
 
 
 def test_nothing_personal_is_logged(web, fake, caplog):

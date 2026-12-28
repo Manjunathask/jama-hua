@@ -245,7 +245,7 @@ def test_no_partial_table_at_row_limit() -> None:
 def test_bad_identity_values(bad: object) -> None:
     for key in ("employee_name", "employer_name", "uan", "member_id"):
         field = getattr(to_payslip(_reading(key, bad), "slip"), key)
-        assert field == Read[str]()
+        assert (field.value, field.confidence, field.box) == (None, 0, None)
 
 
 @pytest.mark.parametrize(
