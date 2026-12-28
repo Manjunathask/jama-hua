@@ -1,0 +1,928 @@
+{
+  "job_id": "20270502_57840ccb-2469-558a-82bb-e4a361e9d0b1",
+  "type": "extract",
+  "status": "completed",
+  "usage": {
+    "pages_total": 2,
+    "pages_processed": 2,
+    "pages_succeeded": 2,
+    "pages_failed": 0
+  },
+  "result": {
+    "member_name": "Meera Nivara",
+    "establishment_name": "Cloudfern Courtyard Services Pvt Ltd",
+    "uan": "000000001234",
+    "member_id": "XXZZZ00000010000000002",
+    "financial_year": "2026-2027",
+    "printed_on": "2027-05-02",
+    "total_employee_share": 3600,
+    "rows": [
+      {
+        "wage_month": null,
+        "credited_on": "2026-04-01",
+        "type": null,
+        "particulars": "OB as on 01/04/2026",
+        "employee_share": 27000,
+        "employer_share": 8250,
+        "pension_share": 0
+      },
+      {
+        "wage_month": "2026-08",
+        "credited_on": "2026-09-12",
+        "type": "CR",
+        "particulars": "Cont. For Due-Month 092026",
+        "employee_share": 1800,
+        "employer_share": 550,
+        "pension_share": 1250
+      },
+      {
+        "wage_month": null,
+        "credited_on": "2026-09-24",
+        "type": "DR",
+        "particulars": "Claim Against Para 68",
+        "employee_share": 1000,
+        "employer_share": 0,
+        "pension_share": 0
+      },
+      {
+        "wage_month": "2026-09",
+        "credited_on": "2026-10-14",
+        "type": "CR",
+        "particulars": "Cont. For Due-Month 102026",
+        "employee_share": 1800,
+        "employer_share": 550,
+        "pension_share": 1250
+      },
+      {
+        "wage_month": null,
+        "credited_on": "2026-11-07",
+        "type": "CR",
+        "particulars": "Transfer In - VDR",
+        "employee_share": 2000,
+        "employer_share": 600,
+        "pension_share": 0
+      },
+      {
+        "wage_month": null,
+        "credited_on": "2027-03-31",
+        "type": "CR",
+        "particulars": "Int. Updated up to 31/03/2027",
+        "employee_share": 2320,
+        "employer_share": 780,
+        "pension_share": 0
+      },
+      {
+        "wage_month": null,
+        "credited_on": null,
+        "type": null,
+        "particulars": "Total Contributions for the year",
+        "employee_share": 3600,
+        "employer_share": 1100,
+        "pension_share": 2500
+      }
+    ]
+  },
+  "annotations": {
+    "member_name": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.08,
+            0.43,
+            0.103
+          ]
+        }
+      ]
+    },
+    "establishment_name": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.131,
+            0.73,
+            0.154
+          ]
+        }
+      ]
+    },
+    "uan": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.182,
+            0.39,
+            0.205
+          ]
+        }
+      ]
+    },
+    "member_id": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.233,
+            0.53,
+            0.256
+          ]
+        }
+      ]
+    },
+    "financial_year": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.284,
+            0.35,
+            0.307
+          ]
+        }
+      ]
+    },
+    "printed_on": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+          "filename": "page-2.jpg",
+          "bbox_norm": [
+            0.77,
+            0.92,
+            0.92,
+            0.943
+          ]
+        }
+      ]
+    },
+    "total_employee_share": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+          "filename": "page-2.jpg",
+          "bbox_norm": [
+            0.665,
+            0.332,
+            0.755,
+            0.355
+          ]
+        }
+      ]
+    },
+    "rows": [
+      {
+        "wage_month": {
+          "confidence": 0,
+          "sources": []
+        },
+        "credited_on": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.135,
+                0.4,
+                0.255,
+                0.423
+              ]
+            }
+          ]
+        },
+        "type": {
+          "confidence": 0,
+          "sources": []
+        },
+        "particulars": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.32,
+                0.4,
+                0.65,
+                0.423
+              ]
+            }
+          ]
+        },
+        "employee_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.665,
+                0.4,
+                0.755,
+                0.423
+              ]
+            }
+          ]
+        },
+        "employer_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.77,
+                0.4,
+                0.865,
+                0.423
+              ]
+            }
+          ]
+        },
+        "pension_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.89,
+                0.4,
+                0.975,
+                0.423
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "wage_month": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.02,
+                0.464,
+                0.125,
+                0.487
+              ]
+            }
+          ]
+        },
+        "credited_on": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.135,
+                0.464,
+                0.255,
+                0.487
+              ]
+            }
+          ]
+        },
+        "type": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.27,
+                0.464,
+                0.305,
+                0.487
+              ]
+            }
+          ]
+        },
+        "particulars": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.32,
+                0.464,
+                0.65,
+                0.487
+              ]
+            }
+          ]
+        },
+        "employee_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.665,
+                0.464,
+                0.755,
+                0.487
+              ]
+            }
+          ]
+        },
+        "employer_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.77,
+                0.464,
+                0.865,
+                0.487
+              ]
+            }
+          ]
+        },
+        "pension_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.89,
+                0.464,
+                0.975,
+                0.487
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "wage_month": {
+          "confidence": 0,
+          "sources": []
+        },
+        "credited_on": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.135,
+                0.528,
+                0.255,
+                0.551
+              ]
+            }
+          ]
+        },
+        "type": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.27,
+                0.528,
+                0.305,
+                0.551
+              ]
+            }
+          ]
+        },
+        "particulars": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.32,
+                0.528,
+                0.65,
+                0.551
+              ]
+            }
+          ]
+        },
+        "employee_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.665,
+                0.528,
+                0.755,
+                0.551
+              ]
+            }
+          ]
+        },
+        "employer_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.77,
+                0.528,
+                0.865,
+                0.551
+              ]
+            }
+          ]
+        },
+        "pension_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+              "filename": "page-1.jpg",
+              "bbox_norm": [
+                0.89,
+                0.528,
+                0.975,
+                0.551
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "wage_month": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.02,
+                0.14,
+                0.125,
+                0.163
+              ]
+            }
+          ]
+        },
+        "credited_on": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.135,
+                0.14,
+                0.255,
+                0.163
+              ]
+            }
+          ]
+        },
+        "type": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.27,
+                0.14,
+                0.305,
+                0.163
+              ]
+            }
+          ]
+        },
+        "particulars": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.32,
+                0.14,
+                0.65,
+                0.163
+              ]
+            }
+          ]
+        },
+        "employee_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.665,
+                0.14,
+                0.755,
+                0.163
+              ]
+            }
+          ]
+        },
+        "employer_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.77,
+                0.14,
+                0.865,
+                0.163
+              ]
+            }
+          ]
+        },
+        "pension_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.89,
+                0.14,
+                0.975,
+                0.163
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "wage_month": {
+          "confidence": 0,
+          "sources": []
+        },
+        "credited_on": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.135,
+                0.204,
+                0.255,
+                0.227
+              ]
+            }
+          ]
+        },
+        "type": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.27,
+                0.204,
+                0.305,
+                0.227
+              ]
+            }
+          ]
+        },
+        "particulars": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.32,
+                0.204,
+                0.65,
+                0.227
+              ]
+            }
+          ]
+        },
+        "employee_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.665,
+                0.204,
+                0.755,
+                0.227
+              ]
+            }
+          ]
+        },
+        "employer_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.77,
+                0.204,
+                0.865,
+                0.227
+              ]
+            }
+          ]
+        },
+        "pension_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.89,
+                0.204,
+                0.975,
+                0.227
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "wage_month": {
+          "confidence": 0,
+          "sources": []
+        },
+        "credited_on": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.135,
+                0.268,
+                0.255,
+                0.291
+              ]
+            }
+          ]
+        },
+        "type": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.27,
+                0.268,
+                0.305,
+                0.291
+              ]
+            }
+          ]
+        },
+        "particulars": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.32,
+                0.268,
+                0.65,
+                0.291
+              ]
+            }
+          ]
+        },
+        "employee_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.665,
+                0.268,
+                0.755,
+                0.291
+              ]
+            }
+          ]
+        },
+        "employer_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.77,
+                0.268,
+                0.865,
+                0.291
+              ]
+            }
+          ]
+        },
+        "pension_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.89,
+                0.268,
+                0.975,
+                0.291
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "wage_month": {
+          "confidence": 0,
+          "sources": []
+        },
+        "credited_on": {
+          "confidence": 0,
+          "sources": []
+        },
+        "type": {
+          "confidence": 0,
+          "sources": []
+        },
+        "particulars": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.32,
+                0.332,
+                0.65,
+                0.355
+              ]
+            }
+          ]
+        },
+        "employee_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.665,
+                0.332,
+                0.755,
+                0.355
+              ]
+            }
+          ]
+        },
+        "employer_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.77,
+                0.332,
+                0.865,
+                0.355
+              ]
+            }
+          ]
+        },
+        "pension_share": {
+          "confidence": 0.98,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+              "filename": "page-2.jpg",
+              "bbox_norm": [
+                0.89,
+                0.332,
+                0.975,
+                0.355
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "source_map": {
+    "d43b0556-3ad7-5870-b103-679aa9cf275e:1": {
+      "document_id": "d43b0556-3ad7-5870-b103-679aa9cf275e",
+      "filename": "page-1.jpg"
+    },
+    "f61f7eb4-8b49-57f1-9336-f9e238ad4643:1": {
+      "document_id": "f61f7eb4-8b49-57f1-9336-f9e238ad4643",
+      "filename": "page-2.jpg"
+    }
+  },
+  "documents": [
+    {
+      "filename": "page-1.jpg",
+      "page_count": 1,
+      "status": "completed",
+      "language": "hi-IN"
+    },
+    {
+      "filename": "page-2.jpg",
+      "page_count": 1,
+      "status": "completed",
+      "language": "hi-IN"
+    }
+  ],
+  "version": 1
+}

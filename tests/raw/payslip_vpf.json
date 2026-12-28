@@ -1,0 +1,149 @@
+{
+  "job_id": "20270502_312aa4b7-4d65-5aad-b3d8-2f74f8a4cc0d",
+  "type": "extract",
+  "status": "completed",
+  "usage": {
+    "pages_total": 1,
+    "pages_processed": 1,
+    "pages_succeeded": 1,
+    "pages_failed": 0
+  },
+  "result": {
+    "employee_name": "Meera Nivara",
+    "employer_name": "Cloudfern Courtyard Services Pvt Ltd",
+    "uan": "000000001234",
+    "member_id": "XXZZZ00000010000000002",
+    "wage_month": "2026-09",
+    "pf_cut": 1500,
+    "vpf_cut": 300
+  },
+  "annotations": {
+    "employee_name": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "6967ea43-428e-517e-924c-787a3d007be7",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.08,
+            0.43,
+            0.103
+          ]
+        }
+      ]
+    },
+    "employer_name": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "6967ea43-428e-517e-924c-787a3d007be7",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.131,
+            0.73,
+            0.154
+          ]
+        }
+      ]
+    },
+    "uan": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "6967ea43-428e-517e-924c-787a3d007be7",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.182,
+            0.39,
+            0.205
+          ]
+        }
+      ]
+    },
+    "member_id": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "6967ea43-428e-517e-924c-787a3d007be7",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.233,
+            0.53,
+            0.256
+          ]
+        }
+      ]
+    },
+    "wage_month": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "6967ea43-428e-517e-924c-787a3d007be7",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.22,
+            0.284,
+            0.35,
+            0.307
+          ]
+        }
+      ]
+    },
+    "pf_cut": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "6967ea43-428e-517e-924c-787a3d007be7",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.79,
+            0.51,
+            0.9,
+            0.533
+          ]
+        }
+      ]
+    },
+    "vpf_cut": {
+      "confidence": 0.98,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "6967ea43-428e-517e-924c-787a3d007be7",
+          "filename": "page-1.jpg",
+          "bbox_norm": [
+            0.79,
+            0.555,
+            0.9,
+            0.578
+          ]
+        }
+      ]
+    }
+  },
+  "source_map": {
+    "6967ea43-428e-517e-924c-787a3d007be7:1": {
+      "document_id": "6967ea43-428e-517e-924c-787a3d007be7",
+      "filename": "page-1.jpg"
+    }
+  },
+  "documents": [
+    {
+      "filename": "page-1.jpg",
+      "page_count": 1,
+      "status": "completed",
+      "language": "en-IN"
+    }
+  ],
+  "version": 1
+}
