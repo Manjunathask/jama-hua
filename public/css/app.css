@@ -1047,3 +1047,6 @@ figure > canvas {
     height: auto;
   }
 }
+
+.part-of { padding: 24px 18px 110px; text-align: center; font-size: 15px; opacity: 0.8; }
+.part-of a { color: inherit; font-weight: 600; }

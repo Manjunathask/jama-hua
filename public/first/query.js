@@ -1,3 +1,4 @@
+import { grouped } from "./lists.js";
 import { nameOf, normalise, sortRow } from "./sort.js";
 
 function monthOf(date) {
@@ -16,7 +17,7 @@ function daysFrom(date, days) {
 }
 
 function median(values) {
-  const sorted = values.toSorted((a, b) => a - b);
+  const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
 }
@@ -72,7 +73,7 @@ function changes(months) {
 }
 
 function similarPayments(payments, months) {
-  const byMonth = Map.groupBy(payments, p => p.month);
+  const byMonth = grouped(payments, p => p.month);
   if (byMonth.size !== months.length) return [];
   const used = new Set();
   const result = [];

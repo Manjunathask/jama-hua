@@ -85,7 +85,7 @@ export function page({ go, redraw }) {
     sleeping(plan),
     limit(plan),
     el("h2", {}, t("page.dont_wait")),
-    el("ul", { class: "steps also" }, plan.also.toSorted((a, b) => b.urgent - a.urgent).map((item) => reminder(item, go))),
+    el("ul", { class: "steps also" }, [...plan.also].sort((a, b) => b.urgent - a.urgent).map((item) => reminder(item, go))),
     el("button", { type: "button", class: "option library", on: { click: () => go("words") } }, icon("book"), el("span", {}, el("b", {}, t("page.library")), el("small", {}, t("page.library_why")))),
     el("p", { class: "quiet small foot" }, t("page.footer")),
     link(t("nav.data"), () => go("data")));

@@ -1,0 +1,13 @@
+{
+  "name": "First Salary",
+  "short_name": "First Salary",
+  "description": "Know what to do with your money. Everything stays on your phone.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#b98d5b",
+  "theme_color": "#b98d5b",
+  "icons": [
+    { "src": "/first/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/first/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

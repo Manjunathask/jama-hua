@@ -84,7 +84,7 @@ function header(lines, index, details) {
     if (/\d/.test(line.text) || !/\b(date|dt|txn|tran|transaction|value|particulars|description|remarks|narration|details|debit|credit|deposits?|withdrawals?|balance|amount|inr|amt|cheque|number)\b/i.test(line.text)) break;
     const above = [...parts];
     for (const part of headingParts(line.words)) {
-      const nearest = above.toSorted((a, b) => alignment(a, part) - alignment(b, part))[0];
+      const nearest = [...above].sort((a, b) => alignment(a, part) - alignment(b, part))[0];
       if (nearest && alignment(nearest, part) < 0.022) extend(nearest, part);
       else parts.push(part);
     }
@@ -396,7 +396,7 @@ function rupees(paise) {
 }
 
 function reconcile(tables, checks, reverse, details) {
-  const ordered = reverse ? tables.toReversed() : tables;
+  const ordered = reverse ? [...tables].reverse() : tables;
   const first = reverse ? ordered[0].rows.at(-1) : ordered[0].rows[0];
   const edge = reverse ? "end" : "start";
   const printed = checks.find(c => "opening" in c)?.opening ?? ordered[0].totals.find(c => edge in c)?.[edge];
@@ -408,7 +408,7 @@ function reconcile(tables, checks, reverse, details) {
   for (const table of ordered) {
     const start = previous;
     const page = [];
-    for (const row of reverse ? table.rows.toReversed() : table.rows) {
+    for (const row of reverse ? [...table.rows].reverse() : table.rows) {
       const { date, text, balance } = row;
       const change = balance - previous;
       if (Math.abs(change) !== row.amount || date < rows.at(-1)?.date) {

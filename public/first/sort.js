@@ -74,7 +74,7 @@ export function sortRow(row, learnt = {}) {
     if (matches(text, "salary|sal|payroll")) return "salary";
     if (matches(text, "interest|int|intpd|intcredit")) return "interest";
   }
-  if (Object.hasOwn(learnt, name)) return learnt[name];
+  if (Object.prototype.hasOwnProperty.call(learnt, name)) return learnt[name];
   if (row.in > 0) return matches(text, rules.saving) ? "saving" : "other_in";
   if (family.includes(name)) return "home";
   const shop = matches(text, "upi") ? " " + name + " " : text;
