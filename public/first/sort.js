@@ -6,6 +6,11 @@ const channel = /^(?:upi|neft|rtgs|imps|nach|ach|ecs|pos|ecom|card|debit card|vi
 const bank = /^(?:hdfc|icic|sbin|axis|utib|yesb|paytm bank|ibl|ybl|okaxis|oksbi|okhdfcbank|okicici|[a-z]{4}0\w{6})$/i;
 const reference = /^(?:[a-z]*\d{4,}\w*|[x*]+\d+|\S+@\S+)\s*/i;
 
+/** "HOUSE RENT" as "House Rent". Short words such as ATM and SMS stay. */
+export const calm = name => name === name.toUpperCase()
+  ? name.replace(/\p{L}{4,}/gu, word => word[0] + word.slice(1).toLowerCase())
+  : name;
+
 export function nameOf(row) {
   const text = row.text.replace(/\s+/g, " ").trim();
   for (let part of text.split(/\s*[/|:*–-]+\s*/)) {

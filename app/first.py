@@ -35,6 +35,14 @@ class Tell(BaseModel):
     asked: str | None = Field(default=None, max_length=20)
 
 
+class Understood(BaseModel):
+    amounts: list[hearing.Heard]
+    unused: list[float]
+    depends: str
+    cover: str
+    income: str
+
+
 class Ask(BaseModel):
     said: str = Field(min_length=1, max_length=400)
     lang: FirstLang
@@ -81,6 +89,36 @@ async def explain(sarvam: Sarvam, asked: Ask, card: str) -> str:
     return text if trustworthy(text, notes, asked.said) else notes
 
 
+async def understand(sarvam: Sarvam, told: Tell, refuse: Callable[[str], Exception]) -> Understood:
+    """Reads the amounts, and reads again more carefully if they don't match the numbers that were said."""
+    best: tuple[int, Understood] | None = None
+    told = told.model_copy(update={"said": hearing.with_digits(told.said)})
+    # Sending money home does not say that someone lives on it. That is asked for later.
+    depends_said = hearing.SUPPORTED.search(told.said)
+    for effort in ("low", "medium"):
+        reply = await sarvam.write_json(hearing.tell_messages(told.said, told.asked), hearing.TOLD_SHAPE, effort)
+        read = hearing.parse(reply, hearing.Told)
+        if read is None:
+            continue
+        read = hearing.merge_doubles(read, told.said)
+        amounts, left = hearing.compare(read, told.said)
+        doubts = len(left) + sum(not amount.sure for amount in amounts)
+        if best is None or doubts < best[0]:
+            seen = Understood(
+                amounts=amounts,
+                unused=left,
+                depends=read.depends if depends_said else "not said",
+                cover=read.cover,
+                income=read.income,
+            )
+            best = (doubts, seen)
+        if not doubts:
+            break
+    if best is None:
+        raise refuse("upstream")
+    return best[1]
+
+
 def routes(
     service: Callable[[], Sarvam],
     count: Callable[[Request], None],
@@ -101,15 +139,11 @@ def routes(
         return {"said": said, "lang": lang}
 
     @router.post("/tell")
-    async def tell(request: Request, told: Tell) -> hearing.Told:
+    async def tell(request: Request, told: Tell) -> Understood:
         if told.asked is not None and told.asked not in hearing.ASKED:
             raise refuse("bad_request")
         count(request)
-        reply = await service().write_json(hearing.tell_messages(told.said, told.asked), hearing.TOLD_SHAPE)
-        understood = hearing.parse(reply, hearing.Told)
-        if understood is None:
-            raise refuse("upstream")
-        return hearing.merge_doubles(understood, told.said)
+        return await understand(service(), told, refuse)
 
     @router.post("/ask")
     async def ask(request: Request, asked: Ask) -> Answer:

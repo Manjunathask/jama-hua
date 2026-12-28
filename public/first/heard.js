@@ -24,3 +24,9 @@ export function fromTold(told, me = {}) {
   for (const key of ["depends", "cover", "income"]) if (told[key] !== "not said") change[key] = told[key];
   return change;
 }
+
+/** Lines whose amount was not clearly heard, to be checked by the person. */
+export function doubtful(told) {
+  const unsure = told.amounts.filter((amount) => amount.sure === false).map(({ field }) => (["cost", "all_costs", "left_over"].includes(field) ? "own_costs" : DIRECT[field]));
+  return new Set(unsure);
+}

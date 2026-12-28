@@ -6,7 +6,7 @@ import { line, signed } from "./say.js";
 import { explain } from "./steps.js";
 import { book, today } from "./store.js";
 import { lang, monthName, months, rupees, shortDate, t } from "./words.js";
-import { nameOf } from "./sort.js";
+import { calm, nameOf } from "./sort.js";
 
 const toPage = { label: "ask.see_page", go: "page" };
 const toTax = { label: "ask.see_tax", go: "tax" };
@@ -66,7 +66,7 @@ function spending(query) {
   const base = { what, when: when(query, found.period), amount: rupees(total), n: rows.length };
   if (op === "biggest") {
     const { biggest: row } = found;
-    return { lines: [line("spend.answer.biggest", { amount: rupees(row[direction]), who: nameOf(row), date: shortDate(row.date) })], rows: [row], secret: true };
+    return { lines: [line("spend.answer.biggest", { amount: rupees(row[direction]), who: calm(nameOf(row)), date: shortDate(row.date) })], rows: [row], secret: true };
   }
   if (op === "compare" && found.previous != null) {
     return { lines: [line("spend.answer.compare", { ...base, current: rupees(found.current), previous: rupees(found.previous) })], rows, secret: true };

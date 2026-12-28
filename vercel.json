@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["bom1"],
+  "redirects": [
+    { "source": "/", "has": [{ "type": "query", "key": "example" }], "destination": "/pf/", "permanent": false },
+    { "source": "/", "has": [{ "type": "host", "value": "jama-hua.vercel.app" }], "destination": "/pf/", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -10,13 +10,13 @@ import sys
 import time
 from pathlib import Path
 
-from app import config, hearing
+from app import config, first
 from app.sarvam_api import Sarvam
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def flat(told: hearing.Told) -> dict:
+def flat(told: first.Understood) -> dict:
     """Single costs and one total for all costs go into the same line of the page."""
     out: dict = {}
     for amount in told.amounts:
@@ -27,28 +27,31 @@ def flat(told: hearing.Told) -> dict:
     return out | {k: v for k in ("depends", "cover", "income") if (v := getattr(told, k)) != "not said"}
 
 
+def doubted(told: first.Understood) -> bool:
+    return bool(told.unused) or not all(amount.sure for amount in told.amounts)
+
+
 async def main() -> None:
     cases = json.loads((ROOT / "eval" / "told.json").read_text(encoding="utf8"))
     items = [(None, *x) for x in cases["sentences"]] + [tuple(x) for x in cases["short_answers"]]
     sarvam = Sarvam(api_key=config.load().api_key)
-    at_once = asyncio.Semaphore(6)
+    at_once = asyncio.Semaphore(3)
 
-    async def one(asked: str | None, said: str) -> tuple[hearing.Told | None, float]:
+    async def one(asked: str | None, said: str) -> tuple[first.Understood, float]:
         async with at_once:
             start = time.monotonic()
-            reply = await sarvam.write_json(hearing.tell_messages(said, asked), hearing.TOLD_SHAPE)
-            told = hearing.parse(reply, hearing.Told)
-            return told and hearing.merge_doubles(told, said), time.monotonic() - start
+            told = await first.understand(sarvam, first.Tell(said=said, asked=asked), ValueError)
+            return told, time.monotonic() - start
 
     replies = await asyncio.gather(*(one(asked, said) for asked, said, _ in items))
     right = 0
     for (_, said, wanted), (told, _) in zip(items, replies, strict=True):
-        got = flat(told) if told else {}
+        got = flat(told)
         wanted = {("costs" if k in ("cost", "all_costs") else k): v for k, v in wanted.items() if (k, v) != ("loan", 0)}
         right += got == wanted
         if got != wanted:
             wrong = {k: (got.get(k), wanted.get(k)) for k in got.keys() | wanted.keys() if got.get(k) != wanted.get(k)}
-            print(f"  {said}\n      got, wanted: {wrong}")
+            print(f"  {said}\n      got, wanted: {wrong}{'  (the app says it is unsure)' if doubted(told) else ''}")
     times = sorted(seconds for _, seconds in replies)
     print(f"{right} of {len(items)} fully right. Half were understood within {times[len(times) // 2]:.1f} s")
 

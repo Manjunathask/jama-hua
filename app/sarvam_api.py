@@ -141,7 +141,9 @@ class Sarvam:
         except (AttributeError, KeyError, TypeError, ValueError):
             raise SarvamProblem("upstream") from None
 
-    async def write_json(self, messages: list[dict[str, str]], shape: dict[str, Any]) -> str | None:
+    async def write_json(
+        self, messages: list[dict[str, str]], shape: dict[str, Any], effort: str = "low"
+    ) -> str | None:
         """What the language model fills into the given JSON shape."""
         reply = await _call(
             self.client.chat.completions,
@@ -149,8 +151,8 @@ class Sarvam:
             messages=messages,
             response_format=shape,
             temperature=0,
-            max_tokens=1200,
-            reasoning_effort="low",
+            max_tokens=2500,
+            reasoning_effort=effort,
         )
         return reply.choices[0].message.content if reply.choices else None
 

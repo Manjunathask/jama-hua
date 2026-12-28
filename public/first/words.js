@@ -53,8 +53,8 @@ export function months(n) {
 export const days = (n) => t(n === 1 ? "time.day" : "time.days", { n });
 
 const asDate = (iso) => new Date(`${iso.length === 7 ? iso + "-01" : iso}T00:00:00`);
-export const monthName = (iso, year = "numeric") =>
-  new Intl.DateTimeFormat(locale(), { month: "long", year }).format(asDate(iso));
+export const monthName = (iso) => new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric" }).format(asDate(iso));
+export const monthOnly = (iso) => new Intl.DateTimeFormat(locale(), { month: "long" }).format(asDate(iso));
 export const dateName = (iso) =>
   new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" }).format(asDate(iso));
 export const shortDate = (iso) =>

@@ -1,4 +1,4 @@
-"""The expected answer for each situation in docs/CONTRACT.md.
+"""The expected answer for each situation in docs/pf/CONTRACT.md.
 
 These were written before the engine. If one fails, the engine is wrong, not the case.
 """

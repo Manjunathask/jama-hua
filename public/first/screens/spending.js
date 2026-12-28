@@ -3,14 +3,17 @@ import { el } from "../../js/dom.js";
 import { button, composer, link, pen, row, stuck, tell as announce } from "../parts.js";
 import { pagesOf, prepare } from "../pdf.js";
 import { overview } from "../query.js";
-import { MONEY_OUT, nameOf, normalise, sortRow } from "../sort.js";
+import { MONEY_OUT, calm, nameOf, normalise, sortRow } from "../sort.js";
 import { readStatement } from "../statement.js";
 import { book, isExample, put, putMe, today } from "../store.js";
-import { monthName, months, number, rupees, shortDate, t } from "../words.js";
+import { monthOnly, months, number, rupees, shortDate, t } from "../words.js";
 import { list } from "./ask.js";
 
 const SAMPLE = "/first/samples/statement.pdf";
 const TOP = 7;
+// A change is worth a line only if it is large in rupees and in proportion.
+const WORTH = 300;
+const TREATS = ["food_out", "snacks"];
 
 export function spending(app) {
   prepare().catch(() => {});
@@ -31,7 +34,8 @@ function intro({ redraw, go }) {
       });
       const read = readStatement(pages);
       if (!read.ok) return fail(read.problem?.includes("layout") ? "layout" : "balance", read);
-      const { rows, opening, closing } = read;
+      const { opening, closing } = read;
+      const rows = sample ? read.rows.filter((item) => item.date <= today()) : read.rows;
       put({ statement: { rows, opening, closing, sample } });
       announce(t("spend.month"));
       redraw();
@@ -82,6 +86,7 @@ function result({ go, redraw }) {
     el("p", { class: "quiet" }, t("spend.checked", { rows: rows.length, from: shortDate(dates[0]), to: shortDate(dates.at(-1)) })),
     usual(all, whole),
     where(rows, whole, learnt, redraw),
+    treats(all, whole),
     changes(all, whole),
     fees(all, whole),
     repeats(all),
@@ -109,13 +114,20 @@ function where(rows, whole, learnt, redraw) {
     bars.length > TOP && el("details", { class: "how" }, el("summary", {}, t("sort.other")), bars.slice(TOP)));
 }
 
+/** Small daily spends look small until they are seen for a year. */
+function treats(_, whole) {
+  const sum = whole.reduce((total, { by_category: by }) => total + TREATS.reduce((part, name) => part + (by[name] ?? 0), 0), 0);
+  const month = whole.length ? Math.round(sum / whole.length) : 0;
+  return month >= WORTH && el("p", { class: "pen says" }, t("spend.treats", { month: rupees(month), year: rupees(month * 12) }));
+}
+
 /** The shops and people in one category. A tap moves one to another category, for good. */
 function names(items, learnt, redraw) {
   const groups = [...Map.groupBy(items, nameOf)].map(([name, list_]) => ({ name, n: list_.length, amount: list_.reduce((sum, item) => sum + item.out, 0) }))
     .sort((a, b) => b.amount - a.amount).slice(0, 12);
   return el("ul", { class: "payments" }, groups.map(({ name, n, amount }) => {
     const item = el("li", {}, el("button", { type: "button", on: { click: () => move(item, name, learnt, redraw) } },
-      el("span", {}, name), el("span", { class: "quiet" }, n > 1 ? `× ${n}` : ""), pen(rupees(amount))));
+      el("span", {}, calm(name)), el("span", { class: "quiet" }, n > 1 ? `× ${n}` : ""), pen(rupees(amount))));
     return item;
   }));
 }
@@ -125,15 +137,17 @@ function move(item, name, learnt, redraw) {
   item.after(stuck(el("li", { class: "note" }, el("p", { class: "ask" }, t("spend.sort")),
     el("div", { class: "chips" }, MONEY_OUT.map((category) => button(t(`sort.${category}`), () => {
       put({ learnt: { ...learnt, [normalise(name)]: category } });
-      announce(t("spend.sort.all", { name }));
+      announce(t("spend.sort.all", { name: calm(name) }));
       redraw();
     }, "chip"))))));
 }
 
 function changes({ biggest }, whole) {
   if (whole.length < 2 || !biggest.length) return null;
-  const month = monthName(whole.at(-1).month, undefined);
-  const texts = biggest.slice(0, 3).map(({ category, change }) => t(change > 0 ? "spend.change.up" : "spend.change.down", { amount: rupees(Math.abs(change)), what: t(`sort.${category}`), month }));
+  const month = monthOnly(whole.at(-1).month);
+  const large = biggest.filter(({ change, previous }) => Math.abs(change) >= WORTH && Math.abs(change) >= previous * 0.15);
+  if (!large.length) return null;
+  const texts = large.slice(0, 3).map(({ category, change }) => t(change > 0 ? "spend.change.up" : "spend.change.down", { amount: rupees(Math.abs(change)), what: t(`sort.${category}`), month }));
   return el("section", {}, el("h2", {}, t("spend.change")), el("ul", { class: "dots" }, texts.map((text) => el("li", {}, text))));
 }
 
@@ -144,7 +158,7 @@ function fees({ charges, months: all }) {
 }
 
 const repeats = ({ repeats: items }) => items.length > 0 && el("section", {}, el("h2", {}, t("spend.repeats")),
-  el("dl", { class: "sums tight" }, items.filter((item) => item.direction === "out").slice(0, 8).map((item) => row(item.name, item.amount, { note: null }))));
+  el("dl", { class: "sums tight" }, items.filter((item) => item.direction === "out").slice(0, 8).map((item) => row(calm(item.name), item.amount))));
 
 function use({ for_page: numbers }) {
   if (!numbers || isExample()) return null;

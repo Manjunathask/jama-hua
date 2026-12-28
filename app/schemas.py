@@ -1,4 +1,4 @@
-"""The shapes every part of Jama Hua? agrees on. The rules are in docs/CONTRACT.md."""
+"""The shapes every part of Jama Hua? agrees on. The rules are in docs/pf/CONTRACT.md."""
 
 from __future__ import annotations
 

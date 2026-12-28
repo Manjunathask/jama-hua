@@ -7,12 +7,29 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
 MOST_RUPEES = 100_000_000
+UNITS = {
+    1: "ek|एक|ondu|ಒಂದು|ಒಂದೂ",
+    2: "do|दो|eradu|ಎರಡು|ಎರಡೂ",
+    3: "teen|तीन|mooru|muru|ಮೂರು|ಮೂರೂ",
+    4: "chaar|char|चार|naalku|nalku|ನಾಲ್ಕು|ನಾಲ್ಕೂ",
+    5: "paanch|panch|पांच|पाँच|aidu|ಐದು|ಐದೂ",
+    6: "chhe|chhah|chah|छह|छः|aaru|ಆರು|ಆರೂ",
+    7: "saat|सात|elu|ಏಳು|ಏಳೂ",
+    8: "aath|आठ|entu|ಎಂಟು|ಎಂಟೂ",
+    9: "nau|नौ|ombattu|ಒಂಬತ್ತು|ಒಂಬತ್ತೂ",
+}
+SUPPORTED = re.compile(
+    r"depend|responsib|support|look after|zimm?edaa?ri|jimm?edaa?ri|sambh|nodko"
+    r"|जिम्मेदारी|ज़िम्मेदारी|निर्भर|संभाल|सँभाल|ಅವಲಂಬ|ಜವಾಬ್ದಾರಿ|ನೋಡಿಕೊ",
+    re.IGNORECASE,
+)
 
 AMOUNTS = {
     "comes_in": "salary or other money arriving each month",
@@ -66,6 +83,10 @@ class Amount(BaseModel):
         "package",
     ]
     rupees: int = Field(ge=0, le=MOST_RUPEES)
+
+
+class Heard(Amount):
+    sure: bool = True
 
 
 class Told(BaseModel):
@@ -168,13 +189,49 @@ def price_messages(said: str) -> list[dict[str, str]]:
     return [{"role": "system", "content": PRICE}, {"role": "user", "content": said}]
 
 
+def with_digits(said: str) -> str:
+    """ "dedh lakh" becomes "1.5 lakh", "sava do" 2.25, "saadhe teen" 3.5 and "ondu vare" 1.5."""
+    for value, names in UNITS.items():
+        said = re.sub(rf"\b(?:sava|savaa|सवा)\s+(?:{names})(?!\w)", f"{value}.25", said, flags=re.IGNORECASE)
+        said = re.sub(rf"\b(?:saadhe|sadhe|साढ़े|साढ़े)\s+(?:{names})(?!\w)", f"{value}.5", said, flags=re.IGNORECASE)
+        said = re.sub(rf"(?<!\w)(?:{names})\s*(?:vare|ವರೆ)(?!\w)", f"{value}.5", said, flags=re.IGNORECASE)
+    said = re.sub(r"(?<!\w)(?:dedh|डेढ़|डेढ़)(?!\w)", "1.5", said, flags=re.IGNORECASE)
+    said = re.sub(r"(?<!\w)(?:dhai|dhaai|ढाई)(?!\w)", "2.5", said, flags=re.IGNORECASE)
+    return re.sub(r"(?<!\w)(?:sava|savaa|सवा)(?=\s+(?:lakh|लाख))", "1.25", said, flags=re.IGNORECASE)
+
+
+def spoken_numbers(said: str) -> list[float]:
+    """The numbers written with digits, as speech recognition writes them. Dates and percentages don't count."""
+    plain = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in said)
+    return [float(n.replace(",", "")) for n in re.findall(r"(?<![\d.])(?>\d[\d,]*(?:\.\d+)?)(?!\s*%)", plain)]
+
+
+def _means(number: float, rupees: int) -> bool:
+    """ "22" may stand for 22,000 and "1.8" for 1.8 lakh."""
+    return any(abs(number * times - rupees) < 0.5 for times in (1, 1000, 100_000, 10_000_000))
+
+
+def compare(told: Told, said: str) -> tuple[list[Heard], list[float]]:
+    """Holds the amounts against the numbers that were said.
+
+    An amount that no spoken number explains is not sure. A spoken number that no amount uses is left over.
+    """
+    spoken = spoken_numbers(said)
+    amounts = []
+    for amount in told.amounts:
+        explained = not amount.rupees or not spoken or any(_means(n, amount.rupees) for n in spoken)
+        amounts.append(Heard(**amount.model_dump(), sure=bool(explained)))
+    left = [n for n in spoken if not any(_means(n, a.rupees) for a in told.amounts)]
+    return amounts, left
+
+
 def merge_doubles(told: Told, said: str) -> Told:
     """ "Rent and food take 25,000" is one amount. If it came back once for each, count it once."""
-    spoken = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", said)]
+    spoken = spoken_numbers(said)
     kept: dict[int, Amount] = {}
     amounts = []
     for amount in told.amounts:
-        times = sum(n in (amount.rupees, amount.rupees / 1000, amount.rupees / 100_000) for n in spoken)
+        times = sum(_means(n, amount.rupees) for n in spoken)
         if amount.field == "cost" and amount.rupees and times == 1:
             if first := kept.get(amount.rupees):
                 first.what = f"{first.what} + {amount.what}"[:60]

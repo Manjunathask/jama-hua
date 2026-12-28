@@ -8,7 +8,7 @@ import * as server from "../server.js";
 import { cardValues } from "../steps.js";
 import { book, today } from "../store.js";
 import { amountIn, lang, rupees, shortDate, t } from "../words.js";
-import { nameOf } from "../sort.js";
+import { calm, nameOf } from "../sort.js";
 
 const talk = [];
 let waitingForPrice = null;
@@ -68,8 +68,8 @@ export function ask({ go }) {
     return el("article", { class: "answer" },
       el("p", { class: "asked" }, words),
       texts,
-      rows?.length > 1 && el("details", { class: "how" }, el("summary", {}, t("spend.show_rows")), list(rows)),
       el("div", { class: "answer-links" },
+        rows?.length > 1 && el("details", { class: "how" }, el("summary", {}, t("spend.show_rows")), list(rows)),
         secret ? aloud(read) : read,
         links.filter(Boolean).map(({ label, go: where, ready }) => link(ready ? label : t(label), () => go(where)))));
   }
@@ -87,14 +87,15 @@ export function ask({ go }) {
 
 /** Sentences from the bank statement are read aloud only after a yes. */
 function aloud(read) {
-  const button_ = link(t("page.read"), () => {
+  const ask = read.cloneNode(true);
+  ask.addEventListener("click", () => {
     const yes = button(t("spend.aloud.yes"), () => { box.replaceWith(read); read.play(); }, "chip strong");
     const box = el("div", { class: "consent" }, el("p", {}, t("spend.aloud")), yes);
-    button_.replaceWith(box);
+    ask.replaceWith(box);
   });
-  return button_;
+  return ask;
 }
 
 export const list = (rows) =>
   el("ul", { class: "payments" }, rows.map((row) =>
-    el("li", {}, el("span", { class: "quiet" }, shortDate(row.date)), el("span", {}, nameOf(row)), el("span", { class: `pen ${row.in ? "came" : ""}` }, (row.in ? "+" : "") + rupees(row.out || row.in)))));
+    el("li", {}, el("span", { class: "quiet" }, shortDate(row.date)), el("span", {}, calm(nameOf(row))), el("span", { class: `pen ${row.in ? "came" : ""}` }, (row.in ? "+" : "") + rupees(row.out || row.in)))));

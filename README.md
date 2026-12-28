@@ -43,7 +43,7 @@ A line the app did not find is not proof that money is missing. The model only r
 
 If any of this is unclear, it asks one simple question or says "I cannot tell, so I will not guess".
 
-The rules are in [docs/CONTRACT.md](docs/CONTRACT.md) and the code is in [app/engine.py](app/engine.py). [93 agreed cases](tests/test_golden.py) fix the right answer for each situation, and most were written before the code.
+The rules are in [docs/pf/CONTRACT.md](docs/pf/CONTRACT.md) and the code is in [app/engine.py](app/engine.py). [93 agreed cases](tests/test_golden.py) fix the right answer for each situation, and most were written before the code.
 
 To show you the place, the browser finds each passbook line by itself, from the text inside a PDF or from the ink in a photo ([lines.js](public/js/lines.js)). If it does not see exactly as many deposit lines as Sarvam read, it marks nothing and shows the whole table.
 
