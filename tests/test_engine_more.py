@@ -98,15 +98,20 @@ def _random_request(rng: Random) -> CheckRequest:
 def _assert_same_outcome(original: CheckResult, shuffled: CheckResult) -> None:
     assert shuffled.verdict == original.verdict
     assert shuffled.totals == original.totals
-    assert [(m.month, m.state) for m in shuffled.months] == [(m.month, m.state) for m in original.months]
+    assert [(m.month, m.state, m.late) for m in shuffled.months] == [
+        (m.month, m.state, m.late) for m in original.months
+    ]
     assert shuffled.gaps_without_payslip == original.gaps_without_payslip
 
 
 def test_order_totals_proof_and_unchanged_inputs() -> None:
     rng = Random(9127)  # noqa: S311 - repeatable test data
     verdicts = set()
-    for _ in range(250):
+    for trial in range(500):
         request = _random_request(rng)
+        if trial >= 250:
+            for paper in request.payslips:
+                paper.pf_cut.confirmed = True
         original = _checked(request)
         verdicts.add(original.verdict)
         rng.shuffle(request.payslips)
@@ -122,6 +127,7 @@ def test_unreadable_credit_date_proves_neither_lateness_nor_book_date() -> None:
     result = _checked(ask(slips("07", "08"), book([deposit], printed=None)))
     assert [m.state for m in result.months] == ["unsure", "arrived"]
     assert result.months[1].credits[0].credited_on is None
+    assert result.months[1].late is None
     assert [q.code for q in result.questions] == ["passbook_date"]
     assert result.as_of is None
 
@@ -157,7 +163,10 @@ def test_partial_payment_waits_through_moved_show_by_date() -> None:
         assert result.verdict == "waiting"
         assert result.months[0].show_by == date(2026, 11, 15)
         assert not result.questions
-    assert _checked(ask(slips("09"), book([partial], printed="2026-11-16"))).verdict == "short"
+    request = ask(slips("09"), book([partial], printed="2026-11-16"))
+    assert _checked(request).questions[0].target.field == "pf_cut"
+    request.payslips[0].pf_cut.confirmed = True
+    assert _checked(request).verdict == "short"
 
 
 def test_later_credit_can_prove_an_earlier_month_without_setting_as_of() -> None:
@@ -216,3 +225,47 @@ def test_initials_and_word_order_do_not_hide_a_conflicting_initial() -> None:
 def test_show_by_counts_calendar_days(month: str, show_by: date) -> None:
     result = _checked(ask([slip(month, 1800)], book([row(month, 1800, None)])))
     assert result.months[0].show_by == show_by
+
+
+def test_repeating_any_row_cannot_hide_a_dropped_deposit() -> None:
+    rng = Random(271)  # noqa: S311 - repeatable test data
+    for _ in range(12):
+        amount = rng.randint(500, 3000)
+        months = sorted(rng.sample(range(4, 11), 5))
+        papers = slips(*(f"{m:02}" for m in months), cut=amount)
+        rows = [row(f"2026-{m:02}", amount, f"2026-{m + 1:02}-12") for m in months]
+        rng.shuffle(rows)
+        for i, repeated in enumerate(rows):
+            for j in range(len(rows)):
+                damaged = rows.copy()
+                if i == j:
+                    damaged.append(repeated)
+                else:
+                    damaged[j] = repeated
+                request = ask(papers, book(damaged, total=len(rows) * amount if i != j else None))
+                result = _checked(request)
+                assert result.reasons == ["rows_do_not_add_up"]
+                assert all(m.state not in _PROBLEMS for m in result.months)
+
+
+def test_only_the_first_of_two_pages_cannot_prove_a_gap() -> None:
+    rng = Random(722)  # noqa: S311 - repeatable test data
+    for _ in range(20):
+        papers = slips("04", "05", "06", "07", "08", "09")
+        rows = []
+        for m, paper in enumerate(papers, start=4):
+            paper.pf_cut.confirmed = True
+            first = rng.randint(100, 1700)
+            for day, amount in [(10, first), (12, 1800 - first)]:
+                deposit = row(paper.wage_month.value, amount, f"2026-{m + 1:02}-{day}")
+                deposit.employee_share.confirmed = True
+                rows.append(deposit)
+        assert _checked(ask(papers, book(rows))).verdict == "all_arrived"
+        for split in range(1, len(rows)):
+            first_page = book(rows[:split], total=None)
+            request = ask(papers, first_page, looked={p.wage_month.value: "no_line" for p in papers})
+            assert [q.code for q in _checked(request).questions] == ["all_pages"]
+            request.answers.all_pages = False
+            result = _checked(request)
+            assert result.reasons == ["pages_missing"]
+            assert all(m.state not in _PROBLEMS for m in result.months)

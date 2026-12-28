@@ -3,8 +3,10 @@ from typing import get_args
 import pytest
 
 from app.ask import INSTRUCTIONS, OPTIONS, UNSURE_BELOW, answer
+from app.engine import check
 from app.schemas import CheckResult, Intent, MonthResult, Question, Target, Totals, Verdict
 from app.words import lines_for, say
+from tests.build import ask, book, row, slips
 
 
 def problem() -> CheckResult:
@@ -12,7 +14,7 @@ def problem() -> CheckResult:
         verdict="missing",
         totals=Totals(months_checked=3, gap=2400),
         months=[
-            MonthResult(month="2026-08", state="arrived_late"),
+            MonthResult(month="2026-08", state="arrived_late", late=True),
             MonthResult(month="2026-09", state="missing", cut=1800, gap=1800),
             MonthResult(month="2026-10", state="short", cut=1800, arrived=1200, gap=600),
             MonthResult(month="2026-11", state="waiting"),
@@ -97,3 +99,32 @@ def test_short_alone_can_open_a_letter():
     result = CheckResult(verdict="short", months=[problem().months[2]])
     assert answer("write_letter", result, "en-IN")[1]
     assert "October" in answer("what_now", result, "en-IN")[0][0][1]
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "late", "key"),
+    [
+        ("2026-09-11", "2026-09-30", False, "answer_came_late_none"),
+        ("2026-09-11", None, None, "answer_dates_unknown"),
+        (None, "2026-10-01", True, "late_one"),
+    ],
+)
+def test_lateness_depends_on_dates_even_for_a_short_month(
+    first: str | None, second: str | None, late: bool | None, key: str
+) -> None:
+    papers = slips("08", "09")
+    papers[0].pf_cut.confirmed = True
+    result = check(ask(papers, book([row("2026-08", 400, first), row("2026-08", 500, second)])))
+    august, september = result.months
+    assert august.state == "short" and august.late is late
+    assert september.state == "missing" and september.late is None
+    [(actual, text)], opened = answer("came_late", result, "en-IN")
+    assert actual == key and not opened
+    if late:
+        assert "August" in text and "1 October" in text
+
+
+def test_the_answer_names_all_late_months_even_if_one_was_short() -> None:
+    result = problem()
+    result.months[2].late = True
+    assert "August and October" in answer("came_late", result, "en-IN")[0][0][1]

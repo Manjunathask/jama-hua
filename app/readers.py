@@ -7,6 +7,7 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
+from app.months import DUE_LABEL
 from app.schemas import MAX_CODE, MAX_NAME, MAX_PAGES, Box, Passbook, PassbookRow, Payslip, Read, RowKind
 
 PaperKind = Literal["payslip", "passbook"]
@@ -78,7 +79,7 @@ def instructions_for(kind: PaperKind) -> str:
 def _month(text: str) -> str | None:
     if re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", text) and not text.startswith("0000"):
         return text
-    if match := re.fullmatch(r"(0[1-9]|1[0-2])/?([0-9]{4})", text):
+    if match := re.fullmatch(r"(0[1-9]|1[0-2])[-/]?([0-9]{4})", text):
         if match[2] != "0000":
             return f"{match[2]}-{match[1]}"
     if match := re.fullmatch(r"([a-zA-Z]{3,9})[- ]([0-9]{2}|[0-9]{4})", text):
@@ -236,8 +237,8 @@ def to_payslip(raw: dict, paper_id: str) -> Payslip:
 
 def _kind(transaction: str, particulars: str) -> RowKind:
     detail = particulars.lower()
-    if re.search(r"\btotal\b", detail):
-        return "other"
+    if re.search(r"\b(?:total|closing\s+balance)\b", detail):
+        return "total"
     if re.search(r"\b(?:transfer\w*|vdr)\b", detail):
         return "transfer"
     if transaction.upper() == "DR" or re.search(r"\b(?:claim|withdrawal)\b", detail):
@@ -246,15 +247,18 @@ def _kind(transaction: str, particulars: str) -> RowKind:
         return "opening"
     if re.search(r"\b(?:int|interest)\b", detail):
         return "interest"
-    if re.search(r"\b(?:cont|contribution)\b", detail):
+    if re.search(r"\b(?:cont|contributions?)\b", detail):
         return "contribution"
     return "other"
 
 
 def _due_month(text: str) -> str | None:
-    match = re.search(
-        r"\bdue[- ]month\b\s*[:-]?\s*([0-9]{2}/?[0-9]{4}|[0-9]{4}-[0-9]{2}|[a-z]+[- ][0-9]{2,4})(?![\w/-])",
-        text,
+    label = DUE_LABEL.search(text)
+    if not label:
+        return None
+    match = re.match(
+        r"\s*[:-]?\s*([0-9]{2}[-/]?[0-9]{4}|[0-9]{4}-[0-9]{2}|[a-z]+[- ][0-9]{2,4})(?![\w/-])",
+        text[label.end() :],
         re.IGNORECASE,
     )
     if match:
@@ -275,6 +279,17 @@ def _row(fields: _Fields) -> PassbookRow:
     )
 
 
+def _yearly_total(field: Read[int], rows: list[PassbookRow]) -> Read[int]:
+    total = sum(row.employee_share.value or 0 for row in rows if row.kind == "contribution")
+    readings = [field]
+    for row in rows:
+        detail = row.due_month.raw or ""
+        if row.kind == "total" and re.search(r"\btotal\s+contributions?\s+for\s+the\s+year\b", detail, re.I):
+            readings.append(row.employee_share)
+    # Keep evidence of a skipped line even if one reading matches the table.
+    return max(readings, key=lambda r: (r.value is not None, r.value != total, r.clear, r.confidence))
+
+
 def to_passbook(raw: dict, paper_id: str, pages: int) -> Passbook:
     fields = _Fields(_dict(raw).get("result"), _dict(raw).get("annotations"))
     values = _list(fields.values.get("rows"))
@@ -292,6 +307,6 @@ def to_passbook(raw: dict, paper_id: str, pages: int) -> Passbook:
         member_id=fields.read("member_id", _member_id),
         financial_year=fields.read("financial_year", _year),
         printed_on=fields.read("printed_on", _date),
-        total_employee_share=fields.read("total_employee_share", _money),
+        total_employee_share=_yearly_total(fields.read("total_employee_share", _money), rows),
         rows=rows,
     )

@@ -6,6 +6,8 @@ from datetime import date, timedelta
 
 from app.schemas import MONTH_PATTERN, Month
 
+DUE_LABEL = re.compile(r"\bdue[\s-]*month\b", re.IGNORECASE)
+
 _MOVED_DEADLINES = {
     "2026-09": date(2026, 10, 31),  # EPFO circular of 13 October 2026
 }
@@ -37,8 +39,10 @@ def show_by(month: Month) -> date:
     return deadline(month) + timedelta(days=15)
 
 
-def covers(financial_year: str | None, month: Month) -> bool:
+def year_edges(financial_year: str | None) -> tuple[Month, Month] | None:
     if not financial_year or not re.fullmatch(r"[0-9]{4}-[0-9]{4}", financial_year):
-        return False
+        return None
     start, end = financial_year.split("-")
-    return int(end) == int(start) + 1 and f"{start}-04" <= month <= f"{end}-02"
+    if int(end) != int(start) + 1:
+        return None
+    return f"{start}-03", f"{end}-03"

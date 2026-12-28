@@ -89,7 +89,7 @@ class Payslip(Model):
     vpf_cut: Read[int] = Field(default_factory=Read)
 
 
-RowKind = Literal["contribution", "interest", "withdrawal", "transfer", "opening", "other"]
+RowKind = Literal["contribution", "interest", "withdrawal", "transfer", "opening", "total", "other"]
 
 
 class PassbookRow(Model):
@@ -130,7 +130,10 @@ class PaperReply(Model):
 class Answers(Model):
     """What the person told us when the papers alone were not enough."""
 
+    passbook_id: Code | None = None
     passbook_date: date | None = None
+    date_unknown: bool = False
+    all_pages: bool | None = None
     same_employer: bool | None = None
     vpf_inside: dict[str, bool] = Field(default_factory=dict)  # payslip id -> already inside PF
     looked: dict[Month, Literal["no_line", "line"]] = Field(default_factory=dict)
@@ -167,15 +170,18 @@ Verdict = Literal[
 ]
 Reason = Literal[
     "different_person",
+    "two_jobs",
     "different_account",
     "different_employer",
     "month_label_unclear",
     "passbook_empty",
     "rows_do_not_add_up",
     "row_not_read",
+    "pages_missing",
+    "date_unknown",
     "wrong_year",
 ]
-QuestionCode = Literal["confirm_value", "vpf_inside", "passbook_date", "same_employer", "look_for_row"]
+QuestionCode = Literal["confirm_value", "vpf_inside", "same_employer", "passbook_date", "all_pages", "look_for_row"]
 Proof = Literal["between_deposits", "printed_date", "your_date"]
 
 
@@ -204,6 +210,7 @@ class Credit(Model):
 class MonthResult(Model):
     month: Month | None
     state: State
+    late: bool | None = None
     cut: int | None = None
     arrived: int = 0
     gap: int = 0

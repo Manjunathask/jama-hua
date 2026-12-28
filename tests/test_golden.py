@@ -6,6 +6,7 @@ These were written before the engine. If one fails, the engine is wrong, not the
 import pytest
 
 from app.engine import check
+from app.schemas import Box, CheckRequest, CheckResult
 from tests.build import (
     AUG,
     AUG_LATE,
@@ -28,6 +29,17 @@ def states(result):
 
 def codes(result):
     return [q.code for q in result.questions]
+
+
+def confirm_cut(request: CheckRequest, index: int) -> CheckResult:
+    first = check(request)
+    assert first.verdict == "needs_answer"
+    assert first.totals.gap == 0
+    assert codes(first) == ["confirm_value"]
+    target = first.questions[0].target
+    assert (target.paper_id, target.field) == (request.payslips[index].id, "pf_cut")
+    request.payslips[index].pf_cut.confirmed = True
+    return check(request)
 
 
 # --- The story: one late, one missing ------------------------------------------------
@@ -290,7 +302,10 @@ def test_voluntary_pf_must_not_hide_a_shortfall():
     assert codes(r) == ["vpf_inside"]
     assert r.months[0].state == "unclear"
     assert check(ask(*papers, vpf_inside={"jul": True})).verdict == "all_arrived"
-    assert check(ask(*papers, vpf_inside={"jul": False})).totals.gap == 1000
+    request = ask(*papers, vpf_inside={"jul": False})
+    assert confirm_cut(request, 0).questions[0].target.field == "vpf_cut"
+    request.payslips[0].vpf_cut.confirmed = True
+    assert check(request).totals.gap == 1000
 
 
 def test_voluntary_pf_is_asked_when_it_matters():
@@ -303,7 +318,7 @@ def test_voluntary_pf_is_asked_when_it_matters():
 
 
 def test_less_arrived_than_was_cut():
-    r = check(ask(slips("07", "08", "10"), book([JUL, row("2026-08", 900, "2026-09-11"), OCT])))
+    r = confirm_cut(ask(slips("07", "08", "10"), book([JUL, row("2026-08", 900, "2026-09-11"), OCT])), 1)
     assert r.verdict == "short"
     assert (r.months[1].state, r.months[1].gap) == ("short", 900)
     assert r.totals.gap == 900
@@ -322,12 +337,11 @@ def test_only_an_excess_is_partly_checked():
 
 @pytest.mark.parametrize("arrived, state", [(1798, "arrived"), (1802, "arrived"), (1797, "short"), (1803, "excess")])
 def test_two_rupees_of_rounding(arrived, state):
-    r = check(
-        ask(
-            slips("06", "07", "08"),
-            book([row("2026-06", 1800, "2026-07-10"), row("2026-07", arrived, "2026-08-12"), AUG]),
-        )
+    request = ask(
+        slips("06", "07", "08"),
+        book([row("2026-06", 1800, "2026-07-10"), row("2026-07", arrived, "2026-08-12"), AUG]),
     )
+    r = confirm_cut(request, 1) if state == "short" else check(request)
     assert r.months[1].state == state
 
 
@@ -403,7 +417,7 @@ def test_a_gap_we_have_no_payslip_for_is_only_mentioned():
 def test_questions_come_in_the_agreed_order():
     papers = [slip("2026-07", 1800, member=None, cut_confidence=0.5), slip("2026-08", 1800, member=None)]
     r = check(ask(papers, book([JUL], company="Kaveri Garments", member=None, printed=None, total=None)))
-    order = ["confirm_value", "vpf_inside", "same_employer", "passbook_date", "look_for_row"]
+    order = ["confirm_value", "vpf_inside", "same_employer", "passbook_date", "all_pages", "look_for_row"]
     asked = codes(r)
     assert asked == sorted(asked, key=order.index)
     assert asked[0] == "confirm_value"
@@ -418,3 +432,175 @@ def test_who_is_masked():
     r = check(ask(slips("07"), book([JUL])))
     assert r.who.uan_last4 == "0400"
     assert "100200300400" not in r.model_dump_json()
+
+
+def test_replacing_a_deposit_with_another_one_can_fool_the_total() -> None:
+    r = check(ask(slips("07", "08"), book([JUL, JUL], total=3600)))
+    assert r.reasons == ["rows_do_not_add_up"]
+    assert r.verdict == "cannot_tell"
+    assert r.totals.gap == 0
+
+
+@pytest.mark.parametrize(("page", "top", "repeated"), [(1, 0.24, True), (1, 0.25, False), (2, 0.2, False)])
+def test_lines_must_overlap_by_more_than_half_the_smaller_height_on_one_page(
+    page: int, top: float, repeated: bool
+) -> None:
+    first = row("2026-07", 900, "2026-08-12")
+    second = row("2026-07", 900, "2026-08-14")
+    first.box = Box(page=1, x1=0, x2=1, y1=0.1, y2=0.3)
+    second.box = Box(page=page, x1=0, x2=1, y1=top, y2=top + 0.1)
+    r = check(ask(slips("07"), book([first, second])))
+    if repeated:
+        assert r.reasons == ["rows_do_not_add_up"]
+    else:
+        assert r.verdict == "all_arrived"
+
+
+@pytest.mark.parametrize("change", [{"member": "OTHERJOB"}, {"company": "Lilac Looms"}])
+def test_two_jobs_cannot_be_joined_by_saying_yes(change: dict[str, str]) -> None:
+    papers = [slip("2026-07", 1800), slip("2026-08", 1800, **change)]
+    for answer in (None, True, False):
+        r = check(ask(papers, book([JUL]), same_employer=answer))
+        assert r.reasons == ["two_jobs"]
+        assert not r.questions and not r.totals.gap
+
+
+def test_two_people_take_priority_over_two_jobs() -> None:
+    papers = [slip("2026-07", 1800), slip("2026-08", 1800, uan=None, name="Rina P", member="OTHERJOB")]
+    assert check(ask(papers, book([JUL]))).reasons == ["different_person"]
+
+
+def test_check_all_pages_once_before_looking_for_each_line() -> None:
+    request = ask(slips("08", "09"), book([JUL], total=None))
+    assert codes(check(request)) == ["all_pages"]
+    request.answers.all_pages = True
+    assert codes(check(request)) == ["look_for_row", "look_for_row"]
+    request.answers.looked = {"2026-08": "no_line", "2026-09": "no_line"}
+    assert states(check(request)) == ["missing", "missing"]
+    request.answers.all_pages = False
+    result = check(request)
+    assert result.reasons == ["pages_missing"]
+    assert result.totals.gap == 0
+
+
+def test_a_late_deposit_for_an_old_year_cannot_cover_january_or_march() -> None:
+    old = row("2025-12", 1800, "2026-04-15")
+    april = row("2026-04", 1800, "2026-05-12")
+    request = ask(slips("01", "03", "04"), book([old, april]))
+    r = check(request)
+    assert states(r) == ["not_covered", "not_covered", "arrived"]
+    assert all(m.row_before is None for m in r.months)
+    request.passbook.financial_year.confidence = 0.3
+    assert states(check(request)) == ["missing", "missing", "arrived"]
+
+
+def test_a_deposit_beyond_next_march_is_not_a_neighbour() -> None:
+    april = row("2027-04", 1800, "2027-05-10")
+    r = check(ask([slip("2027-03", 1800)], book([JUL, april], printed="2027-06-01")))
+    assert r.reasons == ["wrong_year"]
+    assert r.months[0].row_after is None
+
+
+def test_a_credit_cannot_come_before_its_wage_month() -> None:
+    bad = row("2026-08", 1800, "2026-07-31")
+    assert check(ask(slips("08"), book([bad]))).reasons == ["month_label_unclear"]
+
+
+def test_each_amount_is_checked_before_a_partial_payment_counts_as_short() -> None:
+    rows = [JUL, row("2026-08", 400, "2026-09-11"), row("2026-08", 500, "2026-09-12"), OCT]
+    request = ask(slips("08"), book(rows, total=None))
+    r = confirm_cut(request, 0)
+    for index in (1, 2):
+        assert codes(r) == ["confirm_value"]
+        target = r.questions[0].target
+        assert (target.paper, target.field, target.row) == ("passbook", "employee_share", index)
+        assert r.totals.gap == 0
+        rows[index].employee_share.confirmed = True
+        r = check(request)
+    assert codes(r) == ["look_for_row"]
+    request.answers.looked["2026-08"] = "no_line"
+    assert check(request).totals.gap == 900
+
+
+def test_an_unrecognised_positive_row_stops_the_check_even_with_a_total() -> None:
+    unknown = row(None, 1800, None, kind="other", confidence=0.4)
+    r = check(ask(slips("08"), book([JUL, unknown])))
+    assert r.reasons == ["row_not_read"]
+    assert states(r) == ["unsure"]
+
+
+def test_a_new_passbook_needs_its_own_answers() -> None:
+    paper = slip("2026-08", 1800, 500, member=None)
+    request = ask(
+        [paper],
+        book([JUL], total=None, printed=None, company="Lilac Looms"),
+        passbook_id="old",
+        same_employer=True,
+        vpf_inside={paper.id: True},
+        date_unknown=True,
+        passbook_date="2026-12-20",
+        all_pages=True,
+        looked={"2026-08": "no_line"},
+    )
+    r = check(request)
+    assert codes(r) == ["same_employer", "passbook_date"]
+    assert r.as_of is None and r.months[0].cut == 1800
+    request.passbook.printed_on = book([]).printed_on
+    assert codes(check(request)) == ["same_employer", "all_pages"]
+    request.passbook.rows.append(OCT)
+    assert codes(check(request)) == ["same_employer", "look_for_row"]
+    request.answers.passbook_id = request.passbook.id
+    assert check(request).verdict == "missing"
+
+
+def test_an_unknown_download_date_matters_only_if_needed() -> None:
+    request = ask(slips("08"), book([JUL], printed=None), date_unknown=True)
+    assert check(request).reasons == ["date_unknown"]
+    request.passbook = book([JUL, OCT], printed=None)
+    assert check(request).verdict == "missing"
+
+
+def test_a_printed_but_unreadable_voluntary_cut_is_asked_about() -> None:
+    paper = slip("2026-08", 1800)
+    paper.vpf_cut.raw = "5O0"
+    r = check(ask([paper], book([AUG])))
+    assert codes(r) == ["confirm_value"]
+    assert r.questions[0].target.field == "vpf_cut"
+
+
+def test_confirming_the_same_month_leaves_it_out_and_checks_the_rest() -> None:
+    papers = [slip("2026-07", 1800), slip("2026-07", 2100, id="second"), slip("2026-08", 1800)]
+    request = ask(papers, book([JUL, AUG]))
+    assert check(request).questions[0].target.paper_id == "second"
+    papers[1].wage_month.confirmed = True
+    r = check(request)
+    assert r.verdict == "partly_checked" and not r.questions
+    assert states(r) == ["unclear", "unclear", "arrived"]
+    assert r.totals.months_checked == 1
+
+
+def test_all_six_questions_come_in_order_when_months_need_different_answers() -> None:
+    papers = [
+        slip("2026-05", 1800, cut_confidence=0.5),
+        *slips("06", "08", "09"),
+        slip("2026-10", 1800, 500),
+    ]
+    account = book([JUL, OCT], printed=None, total=None, member=None, company="Lilac Looms")
+    assert codes(check(ask(papers, account))) == [
+        "confirm_value",
+        "vpf_inside",
+        "same_employer",
+        "passbook_date",
+        "all_pages",
+        "look_for_row",
+    ]
+
+
+def test_an_unknown_date_cancels_a_previous_date_and_blocks_any_gap() -> None:
+    request = ask(slips("07", "09"), book([AUG], printed=None), passbook_date="2026-12-20", date_unknown=True)
+    result = check(request)
+    assert result.as_of is None
+    assert result.reasons == ["date_unknown"]
+    assert states(result) == ["unsure", "unsure"]
+    assert result.totals.gap == 0
+    assert all(item.proof is None for item in result.months)

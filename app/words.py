@@ -103,30 +103,39 @@ def _reading(result: CheckResult, papers: Papers, target: Target) -> str | int |
     return None
 
 
-def _confirm(result: CheckResult, question: Question, papers: Papers) -> Sentence | None:
+def _confirm(result: CheckResult, question: Question, papers: Papers) -> Sentence:
     target = question.target
     if not target:
-        return None
+        return _line(result.lang, "ask_read_amount")
     value = _reading(result, papers, target)
-    if target.paper == "payslip" and target.field == "wage_month":
+    if target.field in {"wage_month", "due_month"}:
         month = value or question.month
-        if isinstance(month, str) and re.fullmatch(MONTH_PATTERN, month):
+        if target.paper == "payslip" and isinstance(month, str) and re.fullmatch(MONTH_PATTERN, month):
             return _line(
                 result.lang, "ask_confirm_month", month=month_name(result.lang, month, spans_years(result.months))
             )
-    if isinstance(value, int) and value > 0:
+        return _line(result.lang, "ask_read_month")
+    if value == 0 and target.field == "pf_cut":
+        return _line(result.lang, "ask_zero_cut")
+    if isinstance(value, int):
         return _line(result.lang, "ask_confirm_amount", amount=amount(value))
-    return None
+    if target.paper == "passbook":
+        return _line(result.lang, "ask_read_deposit")
+    return _line(result.lang, "ask_read_vpf" if target.field == "vpf_cut" else "ask_read_amount")
 
 
-def _question(result: CheckResult, question: Question, papers: Papers) -> Sentence | None:
+def _question(result: CheckResult, question: Question, papers: Papers) -> Sentence:
     lang = result.lang
     key = f"ask_{question.code}"
     if question.code == "confirm_value":
         return _confirm(result, question, papers)
-    if question.code == "passbook_date":
+    if question.code in {"passbook_date", "all_pages"}:
         return _line(lang, key)
-    if question.code == "look_for_row" and question.month:
+    if question.code == "look_for_row":
+        if not question.month or not re.fullmatch(MONTH_PATTERN, question.month):
+            return _line(lang, "ask_check_row")
+        if any(m.month == question.month and m.arrived for m in result.months):
+            key = "ask_another_row"
         return _line(lang, key, month=month_name(lang, question.month, spans_years(result.months)))
     if question.code == "same_employer":
         company, book = result.who.employer, result.passbook_employer
@@ -137,14 +146,16 @@ def _question(result: CheckResult, question: Question, papers: Papers) -> Senten
             book = book or papers.passbook.establishment_name.value
         if company and company.strip() and book and book.strip():
             return _line(lang, key, payslip_company=company.strip(), passbook_company=book.strip())
+        return _line(lang, "ask_same_company")
     if question.code == "vpf_inside" and isinstance(papers, CheckRequest):
         for slip in papers.payslips:
-            if slip.id == question.payslip_id and slip.pf_cut.value and slip.vpf_cut.value:
+            if slip.id == question.payslip_id and slip.pf_cut.value is not None and slip.vpf_cut.value:
                 return _line(lang, key, pf=amount(slip.pf_cut.value), vpf=amount(slip.vpf_cut.value))
-    return None
+    return _line(lang, "ask_vpf_again")
 
 
-def _late(lang: Lang, late: list[MonthResult], names: str, with_year: bool) -> Sentence:
+def late_line(lang: Lang, late: list[MonthResult], with_year: bool) -> Sentence:
+    names = month_list(lang, [m.month for m in late if m.month], with_year=with_year)
     if len(late) == 1:
         last = max((c.credited_on for c in late[0].credits if c.credited_on), default=None)
         if last:
@@ -188,7 +199,7 @@ def _month_lines(result: CheckResult) -> list[Sentence]:
     elif "arrived" in groups:
         lines.append(_line(lang, "arrived", months=names["arrived"]))
     if "arrived_late" in groups:
-        lines.append(_late(lang, groups["arrived_late"], names["arrived_late"], with_year))
+        lines.append(late_line(lang, groups["arrived_late"], with_year))
     if result.verdict == "all_arrived":
         return lines
 
@@ -205,6 +216,9 @@ def _month_lines(result: CheckResult) -> list[Sentence]:
     for key in ("excess", "not_covered", "no_cut"):
         if key in groups:
             lines.append(_line(lang, key, months=names[key]))
+    conflicts = dict.fromkeys(m.month for m in groups.get("unclear", []) if m.month and m.cut is not None)
+    for month in conflicts:
+        lines.append(_line(lang, "conflicting_slips", month=month_name(lang, month, with_year)))
     return lines
 
 
@@ -212,10 +226,14 @@ def lines_for(result: CheckResult, papers: Papers = None) -> list[Sentence]:
     """Pass the original request for questions about individual readings."""
     lang = result.lang
     if result.verdict == "cannot_tell":
-        return [_line(lang, key) for key in ["cannot_tell", *result.reasons]]
-    if result.verdict == "needs_answer":
-        first = _question(result, result.questions[0], papers) if result.questions else None
-        return [first] if first else []
+        lines = [_line(lang, key) for key in ["cannot_tell", *result.reasons]]
+        if result.reasons == ["month_label_unclear"] and result.questions:
+            target = result.questions[0].target
+            if target and target.paper == "passbook" and target.field in {"wage_month", "due_month"}:
+                lines.append(_question(result, result.questions[0], papers))
+        return lines
+    if result.questions:
+        return [_question(result, result.questions[0], papers)]
     if result.verdict == "nothing_to_check":
         return [_line(lang, "nothing_to_check")]
     if result.verdict not in {"missing", "short"}:

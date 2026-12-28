@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 from app import words
-from app.schemas import CheckResult, Credit, MonthResult, Question, Target, Totals
+from app.engine import check
+from app.schemas import LANGS, CheckResult, Credit, MonthResult, Question, Target, Totals
 from app.signing import Signer, secret_from
 from app.words import amount, date_name, lines_for, month_list, month_name, say, signed_lines
 from tests.build import ask, book, row, slip
@@ -178,7 +179,7 @@ def test_only_first_question_with_values_from_its_paper():
         assert all(fact in text for fact in facts)
 
 
-def test_no_empty_or_zero_sentences():
+def test_a_zero_cut_gets_its_own_question():
     result = CheckResult(
         verdict="partly_checked",
         months=[MonthResult(month=None, state="no_cut"), MonthResult(month="2026-12", state="waiting")],
@@ -186,7 +187,64 @@ def test_no_empty_or_zero_sentences():
     assert lines_for(result) == []
     target = Target(paper="payslip", paper_id="jul", field="pf_cut")
     result = CheckResult(verdict="needs_answer", questions=[Question(code="confirm_value", target=target)])
-    assert lines_for(result, ask([slip("2026-07", 0, id="jul")], book([]))) == []
+    assert lines_for(result, ask([slip("2026-07", 0, id="jul")], book([]))) == [
+        ("ask_zero_cut", "Your payslip seems to show no PF cut. Is that right?")
+    ]
     assert lines_for(CheckResult(verdict="nothing_to_check")) == [
         ("nothing_to_check", say("en-IN", "nothing_to_check"))
+    ]
+
+
+@pytest.mark.parametrize(
+    ("paper", "deposit", "key"),
+    [
+        (slip("2026-07", None), 1800, "ask_read_amount"),
+        (slip(None, 1800), 1800, "ask_read_month"),
+        (slip("2026-07", 1800), None, "ask_read_deposit"),
+        (slip("2026-07", 0, cut_confidence=0.5), 1800, "ask_zero_cut"),
+    ],
+)
+def test_unreadable_values_always_have_a_spoken_question(paper, deposit, key) -> None:
+    request = ask([paper], book([row("2026-07", deposit, None)], total=1800))
+    result = check(request)
+    assert result.verdict == "needs_answer"
+    for lang in LANGS:
+        result.lang = lang
+        assert lines_for(result, request) == [(key, say(lang, key))]
+        assert lines_for(result)
+
+
+def test_the_download_date_and_all_pages_come_before_another_line() -> None:
+    paper = slip("2026-07", 1800)
+    deposit = row("2026-07", 900, None)
+    paper.pf_cut.confirmed = deposit.employee_share.confirmed = True
+    request = ask([paper], book([deposit], printed=None, total=None))
+    assert lines_for(check(request))[0][1] == "When was this passbook downloaded from EPFO?"
+    request.answers.passbook_date = date(2026, 12, 20)
+    assert lines_for(check(request))[0][1] == "Did you show me every page of this passbook?"
+    request.answers.all_pages = True
+    assert lines_for(check(request))[0][1] == "Is there another line for July?"
+
+
+def test_a_month_left_out_is_explained_once() -> None:
+    second = slip("2026-07", 2000, id="second")
+    second.wage_month.confirmed = True
+    request = ask([slip("2026-07", 1800), second], book([row("2026-07", 1800, None)]))
+    [(key, text)] = lines_for(check(request))
+    assert key == "conflicting_slips" and "July" in text
+
+
+def test_a_repeat_can_ask_about_voluntary_pf_without_the_papers() -> None:
+    request = ask([slip("2026-07", 1800, 300)], book([row("2026-07", 1800, None)]))
+    assert lines_for(check(request))[0][0] == "ask_vpf_again"
+
+
+def test_a_doubtful_due_month_gets_a_prompt_alongside_the_reason() -> None:
+    deposit = row(None, 1800, None, due="2026-09")
+    deposit.due_month.confidence = 0.6
+    request = ask([slip("2026-08", 1800)], book([deposit]))
+    assert [key for key, _ in lines_for(check(request), request)] == [
+        "cannot_tell",
+        "month_label_unclear",
+        "ask_read_month",
     ]
