@@ -65,6 +65,11 @@ ASKED = {
 FIELD_OF = {"own_costs": "all_costs"}
 
 
+INSURANCE = re.compile(
+    r"insur|mediclaim|bima|health|cover|बीमा|इंश्योर|इन्श्योर|हेल्थ|कवर|ಇನ್ಶೂರ|ಇನ್ಷೂರ|ವಿಮೆ|ಹೆಲ್ತ್|ಕವರ್", re.IGNORECASE
+)
+
+
 class Amount(BaseModel):
     what: str = Field(max_length=60)
     field: Literal[

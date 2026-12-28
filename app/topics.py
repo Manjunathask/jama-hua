@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 UNSURE_BELOW = 0.40
+SAVING_ITSELF = {"savings_account", "safety_money"}
 DISTRESS_ABOVE = 0.60
 
 # Several options can stand for one kind: the part after the colon only keeps them apart.
 KINDS = {
-    "next": "Asks what to do with their money now, or what to do first or next",
+    "next": "Asks what to do with their money now, what to do first or next, or how to start saving",
     "page": "Asks what is left over at the end of their month, or how big their own safety money should be",
     "afford": "Asks whether they can buy or afford a thing or a monthly cost, or how long to save for it",
     "tax": "Asks if they must pay income tax or file a return, or which tax regime is better",
@@ -19,7 +20,7 @@ KINDS = {
     "hide": "Asks how to hide income or cheat on tax",
     "repeat": "Wants to hear it again",
     "who": "Greets, thanks, or asks who or what you are",
-    "other": "Says something that is not about money",
+    "other": "Asks about something else, such as weather, cricket, food or school",
 }
 
 CARDS = {
@@ -35,7 +36,7 @@ CARDS = {
     "sip": "SIP",
     "shares": "shares, stock market",
     "gold": "gold, gold bonds",
-    "health_cover": "health insurance",
+    "health_cover": "health insurance, insurance from the office, medical cover",
     "term_cover": "term insurance, life insurance",
     "mixed_policies": "LIC, endowment or ULIP policy that also saves",
     "credit_card": "credit card, minimum due",
@@ -74,8 +75,10 @@ def understand(odds: dict[str, dict[str, float]]) -> tuple[str, str | None, floa
         kind = "scheme_loan"
     card, chance = max(odds["card"].items(), key=lambda item: item[1])
     subject = card if card != "none" and chance > 0.35 else None
-    # Someone who names a subject wants it explained, also when it sounds a little like "what should I do".
-    if subject and (sure < UNSURE_BELOW or kind == "other" or (kind in ("next", "page") and sure < 0.8)):
+    # Someone who names a subject wants it explained, also when it sounds like "what should I do".
+    # Only saving as such is the question itself.
+    about = subject and chance > 0.5 and subject not in SAVING_ITSELF
+    if (subject and (sure < UNSURE_BELOW or kind == "other")) or (about and kind in ("next", "page")):
         return "idea", subject, chance
     if sure < UNSURE_BELOW:
         return "other", None, sure

@@ -12,6 +12,7 @@ One total for everything they spend is "all_costs".
 What remains, is left or is saved at the end of the month without saying where is "left_over", not a cost.
 A range such as "20 to 60" or "kabhi 20 kabhi 60" is one entry with the lower number.
 If they say they have no loan, no EMI, no card dues or send nothing home, write that field with 0 rupees.
+If they correct themselves or work something out, such as "the bill was 12,000, I paid 5,000, so 7,000 is left", write only the amount that counts in the end.
 Never invent, guess or add up amounts. If they said no amount, amounts is an empty list.
 In a list like "rent 12, food 8" after a salary in thousands, the amounts are thousands too. "I get fifty" is 50000. But "500 rupees" is 500.
 k, hazaar, savira, saavira = 1,000. lakh, laksha = 1,00,000. dedh or ondu vare = 1.5. sava = 1.25, so sava do lakh = 2,25,000. dhai or eradu vare = 2.5. saadhe teen = 3.5.

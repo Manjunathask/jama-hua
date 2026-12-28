@@ -7,13 +7,12 @@ Speaks sentences of First Salary, listens to them again, and compares the number
 
 import argparse
 import asyncio
-import re
 import sys
 
 from app import config, first
 from app.hearing import spoken_numbers
 from app.sarvam_api import Sarvam
-from app.words_first import LANGUAGES, sentence, words
+from app.words_first import LANGUAGES, sentence, spoken, words
 
 VALUES = {
     "answer.left": {"left": "₹22,000", "comes_in": "₹50,000", "out": "₹28,000"},
@@ -32,12 +31,8 @@ VALUES = {
 
 
 def amounts(text: str) -> set[float]:
-    """Numbers, with "1.5 lakh" and "50 thousand" written out."""
-    found = set()
-    for number in spoken_numbers(text):
-        after = re.search(rf"{re.escape(f'{number:g}')}\\s*(lakh|लाख|ಲಕ್ಷ|thousand|hazaar|हजार|हज़ार|ಸಾವಿರ)", text)
-        found.add(number * ({"l": 1e5, "ल": 1e5, "ಲ": 1e5}.get(after[1][0], 1e3) if after else 1))
-    return found
+    """The numbers in a text, with "1.5 lakh" and "50 thousand" written out."""
+    return {n.rupees[0] if n.clear else n.number for n in spoken_numbers(text)}
 
 
 async def main(languages: list[str]) -> None:
@@ -47,7 +42,7 @@ async def main(languages: list[str]) -> None:
     async def one(lang: str, key: str) -> tuple[str, str, str]:
         text = sentence(key, VALUES[key], lang)
         async with at_once:
-            sound = await sarvam.speak(text, lang, first.VOICE[lang])
+            sound = await sarvam.speak(spoken(text), lang, first.VOICE[lang])
             heard = await sarvam.client.speech_to_text.transcribe(
                 file=("v.mp3", sound, "audio/mpeg"), language_code=lang, model="saaras:v4", mode="transcribe"
             )

@@ -90,7 +90,7 @@ small { font-size: 16px; }
 @keyframes write { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% -4% -10% 0); } }
 
 /* What to do: tick boxes in the margin. */
-.title-row { display: flex; justify-content: space-between; align-items: end; }
+.title-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; }
 .steps { list-style: none; }
 .steps li { position: relative; }
 .steps li + li { margin-top: 0; }

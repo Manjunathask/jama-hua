@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app import first, hearing, main, topics
 from app.guard import DAY, HOUR, Limiter
 from app.payslips import to_slip
-from app.words_first import card_text, sentence, words
+from app.words_first import card_text, sentence, spoken, words
 
 
 def told(*amounts, **rest):
@@ -156,7 +156,7 @@ async def test_a_doubtful_reading_is_read_again():
     wrong, right = told(("rent", "cost", 25000)), told(("pay", "comes_in", 50000), ("rent", "cost", 25000))
     model = Model(wrong.model_dump_json(), right.model_dump_json())
     seen = await understand(model, "50,000 comes in, rent 25,000")
-    assert model.efforts == ["low", "medium"]
+    assert model.efforts == ["medium", "low"]
     assert {a.field: a.rupees for a in seen.amounts} == {"comes_in": 50000, "cost": 25000}
     assert seen.unused == []
 
@@ -165,7 +165,7 @@ async def test_a_doubtful_reading_is_read_again():
 async def test_a_clear_reading_is_not_read_twice():
     model = Model(told(("pay", "comes_in", 50000)).model_dump_json())
     await understand(model, "50,000 comes in")
-    assert model.efforts == ["low"]
+    assert model.efforts == ["medium"]
 
 
 @pytest.mark.anyio
@@ -188,6 +188,13 @@ async def test_sending_money_home_does_not_say_that_someone_depends_on_it():
     assert (await understand(Model(reply), "8000 home, they depend on me")).depends == "yes"
 
 
+@pytest.mark.anyio
+async def test_no_loan_and_no_card_does_not_mean_no_insurance():
+    reply = told(("EMI", "emi", 0), cover="none").model_dump_json()
+    assert (await understand(Model(reply), "no EMI, no card dues")).cover == "not said"
+    assert (await understand(Model(reply), "no EMI, no health insurance")).cover == "none"
+
+
 # What kind of question
 
 
@@ -201,7 +208,9 @@ def test_kinds():
     assert topics.understand(odds({"next": 0.9}))[:2] == ("next", None)
     assert topics.understand(odds({"idea": 0.9}, "ppf"))[:2] == ("idea", "ppf")
     assert topics.understand(odds({"next": 0.6}, "loans"))[:2] == ("idea", "loans")
+    assert topics.understand(odds({"next": 0.95}, "loans"))[:2] == ("idea", "loans")
     assert topics.understand(odds({"page": 0.9}, "safety_money"))[:2] == ("page", "safety_money")
+    assert topics.understand(odds({"next": 0.7}, "savings_account"))[0] == "next"
     assert topics.understand(odds({"idea": 0.9}))[:2] == ("other", None)
     assert topics.understand(odds({"scheme:loan": 0.5, "scheme:fast": 0.3}))[0] == "scheme_loan"
     assert topics.understand(odds({"scheme:loan": 0.2, "scheme:fast": 0.4}))[0] == "scheme"
@@ -267,6 +276,12 @@ def test_only_our_own_sentences_are_spoken():
     assert sentence("step.safety", {"target": "x" * 41}, "en-IN") is None
     assert sentence("step.safety", {"target": "₹1", "more": "text"}, "en-IN") is None
     assert sentence("step.safety", {"target": "a\nb"}, "en-IN") is None
+
+
+def test_helplines_are_spoken_digit_by_digit():
+    assert spoken("Call 1930, or 14416.") == "Call 1 9 3 0, or 1 4 4 1 6."
+    assert spoken("ಇವತ್ತೇ 1930ಕ್ಕೆ ಕರೆ ಮಾಡಿ") == "ಇವತ್ತೇ 1 9 3 0ಕ್ಕೆ ಕರೆ ಮಾಡಿ"
+    assert spoken("₹1,930 and ₹112.50 and 31930") == "₹1,930 and ₹112.50 and 31930"
 
 
 # Payslips

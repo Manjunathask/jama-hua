@@ -1,125 +1,102 @@
-# Jama Hua?
+# First Salary
 
-**Your payslip shows what was cut for PF. Jama Hua? checks what reached your PF passbook, tells you in your own language, and helps you ask about anything that is not there.**
+**You start to earn, and the money just lies in the bank. First Salary is the elder sister who has been through it. Tell her in one sentence what comes in, what goes out and what is lying there. She writes your page: what is left, what to keep safe, and what to do next.**
 
-**Try it: [jama-hua.vercel.app](https://jama-hua.vercel.app)** · [Savitha's example in Kannada](https://jama-hua.vercel.app/?lang=kn-IN&example=savitha) · [in Hindi](https://jama-hua.vercel.app/?lang=hi-IN&example=savitha) · [in English](https://jama-hua.vercel.app/?lang=en-IN&example=savitha)
+**Try it on your phone: [firstsalary.vercel.app](https://firstsalary.vercel.app)**. No sign-up. In English, हिन्दी and ಕನ್ನಡ.
 
-*"Jama hua?" means "Was it deposited?"* Made for the Sarvam Year-End Hackathon 2026, track Save More Money.
+![An open school notebook. On the cover: First Salary, name Asha, subject My money. On the page, in pen: 50,000 comes in, 30,000 goes out, 20,000 is left over. "If the salary stopped today, this would last you about 6 months." Safety money is ticked. Next step, marked in yellow: give 90,000 a job.](public/first/share.png)
 
-![Four months from a payslip. July, August and October are stamped as deposited, August with the note "came late". September has an empty red box. Beside it: "I could not find the money for September in this passbook."](docs/pictures/answer.png)
+Made for the Sarvam Year-End Hackathon 2026, track Save More Money.
 
-Tap a month and it shows why, on both papers:
+## Why
 
-![September 2026 on both papers. The payslip shows a PF cut of 1,800. The passbook goes from August to October, with a red line between them: "No line for September".](docs/pictures/proof.png)
+In my first IT job I earned ₹50,000 a month. It just lay in the bank. I didn't know what to do with it, and I didn't know whom to ask without being sold something.
 
-The same answer in Kannada, as Savitha would see and hear it:
+Most apps for this answer "where did my money go?" This one starts with the question that comes before it: "what am I supposed to do with it?"
 
-![The same page in Kannada](docs/pictures/kannada.png)
+## The first two minutes
 
-## The problem
+1. **Say it.** "I get 50 thousand. Rent and food take 22, I send 8 home, and 1.8 lakh is in the bank." In any language. No language has to be chosen first.
+2. **Check it.** The app writes down what it heard and asks "Did I hear you right?" An amount it isn't sure about is marked.
+3. **Four taps.** Any card bill left over? Money sent home? Loan instalments? Will your income go on like this?
+4. **Your page.** What is left each month, how long the money would last without a salary, and one next step with the reason and the sum behind it.
 
-PF is cut from the pay of cleaners, guards and tailors every month. The payslip and the passbook are two English papers full of codes, so many people never compare them.
+![Three screens. A sentence in Kannada became three amounts. Asha's page with her next step. Two questions with answers: "Can I buy a phone for 40,000?" and "What happens if I pay only the minimum due?"](docs/pictures/first-talk.png)
 
-At the end of March 2024, employers still owed EPFO ₹16,349.70 crore. ([EPFO Annual Report 2023-24, paragraphs 4.16 to 4.20](https://pmvbry-cdn.epfindia.gov.in/wp-content/uploads/2025/08/Annual_Report_2023-24.pdf)) The advice to workers is to compare their salary slips with the passbook, month by month. ([Business Today, 11 December 2026](https://www.businesstoday.in/personal-finance/story/pf-deducted-from-salary-but-not-deposited-by-employer-what-epfos-new-portal-means-for-employees-572596-2026-12-11)) That is what this app does.
+## What else it does
 
-## What happens
+- **Ask anything.** "Can I buy a phone for 40,000?" is answered from your own page, and never at the cost of your safety money. "What is an FD?" is explained in two or three sentences.
+- **Where it goes.** Open a bank statement as PDF. It is read on the phone and never uploaded. See a usual month, what repeats, and what the bank charges. Then ask: "How much did I spend on snacks last month?"
+- **Income tax.** The whole sum, line by line like in a notebook, for both open years. Whether you must file, until when, what being late costs, and how to do it yourself for free.
+- **When will you need this money?** What people use for tomorrow, for three years and for twenty, what can go wrong, and what 1,000 a month becomes. The same page for everyone.
+- **Payday reminder** in your phone's own calendar, goals, and a check whether your PF really arrives ([Jama Hua?](docs/pf/README.md)).
 
-1. Pick a language. Show one to six payslips and the PF passbook, as photos or PDFs.
-2. The months print one by one, like a passbook machine. Every deposit it finds gets a stamp with its date. A late one is found further down and stamped too. A month with no deposit stays empty.
-3. The app says the result aloud. Ask it anything about the result by voice.
-4. Tap a month to see both papers, with the exact place marked.
-5. If something is not there, it writes a polite message to your office in English and reads it to you in your language. You send it yourself.
+![Three screens: a usual month with marker bars, the tax sum line by line, and the page "When will you need this money?"](docs/pictures/first-more.png)
 
-No papers with you? Three made-up workers are ready to try. Their results are what Sarvam really read from their papers.
+## Five rules
 
-## The one rule: never accuse by mistake
-
-A line the app did not find is not proof that money is missing. The model only reads the papers. Plain code decides, and before it says "I could not find it" it checks that:
-
-- nothing on the papers says they belong to different people or PF accounts
-- no line of the passbook was skipped or read twice (the lines must add up to the printed total, or the person looks and confirms)
-- the passbook covers that month
-- the employer's deadline has passed, with 15 days to spare. EPFO moved the deadline for September 2026 to 31 October, and the app knows it
-
-If any of this is unclear, it asks one simple question or says "I cannot tell, so I will not guess".
-
-The rules are in [docs/pf/CONTRACT.md](docs/pf/CONTRACT.md) and the code is in [app/engine.py](app/engine.py). [93 agreed cases](tests/test_golden.py) fix the right answer for each situation, and most were written before the code.
-
-To show you the place, the browser finds each passbook line by itself, from the text inside a PDF or from the ink in a photo ([lines.js](public/js/lines.js)). If it does not see exactly as many deposit lines as Sarvam read, it marks nothing and shows the whole table.
+1. **The model listens and explains. Plain code does every sum.** The rules are in [plan.js](public/first/plan.js) and [tax.js](public/first/tax.js), and were agreed in [CONTRACT.md](docs/CONTRACT.md) before they were written.
+2. **It never says yes on half an answer.** If something that matters is missing, it asks for that first.
+3. **It never picks for you.** No fund, share, policy or bank is ever recommended. Texts about investing are the same for every reader, word for word. SEBI-registered advisers exist for personal advice, and the app says how to find one.
+4. **Every rate has a source and a date.** They are all in [facts.js](public/first/facts.js), checked on 28 December 2026. More in [docs/facts](docs/facts).
+5. **It says when it doesn't know.** A statement whose payments don't add up from the first balance to the last is refused, not guessed.
 
 ## Where Sarvam is used
 
 | Product | What it does here | Code |
 |---|---|---|
-| Document AI Extract | Reads both papers. Its confidence tells the app when to ask, and its positions help to show the place on the paper | [readers.py](app/readers.py) |
-| Bulbul v4 Flash | Speaks every sentence, with one calm voice for each language | [sarvam_api.py](app/sarvam_api.py) |
-| Saaras v4 | Hears the question, and the worker's own words for the message | [sarvam_api.py](app/sarvam_api.py) |
-| Sarvam Prism | Decides what was asked and which month was meant, in one call. Below a probability of 0.40 the app does not act on it | [ask.py](app/ask.py) |
-| Sarvam Translate | Puts the finished message into the worker's language. A translation that changes a number is not shown | [main.py](app/main.py) |
+| Saaras v4 | Hears any language without asking which one | [sarvam_api.py](app/sarvam_api.py) |
+| Sarvam 105B | Turns a sentence into amounts, and a question into a search that runs on the phone. Explains money words from checked notes | [hearing.py](app/hearing.py), [first.py](app/first.py) |
+| Sarvam Prism | Decides in one call what is asked, about which subject, and whether someone sounds hopeless. Also reads every written explanation before it is shown | [topics.py](app/topics.py) |
+| Bulbul v4 Flash | Reads the page and the answers aloud, one voice per language | [words_first.py](app/words_first.py) |
+| Document AI | Reads a payslip, and the papers of the PF check | [payslips.py](app/payslips.py) |
 
-No language model decides anything. Every spoken result and the English message are fixed sentences, filled in by code. The one free text from a model is the translation of the finished message, and it is not shown if it changed a number.
+How mistakes are caught:
 
-## Languages
+- Every amount is held against the numbers that were really said. "Rent and food take 25,000" must not become 50,000. If something doesn't match, the sentence is read again, and what stays doubtful is marked.
+- "Dedh lakh", "sava do lakh" and "ಒಂದೂವರೆ ಲಕ್ಷ" are turned into digits by a small table, not by a model.
+- An explanation is shown only if all its numbers are in our notes and Prism finds no advice and no invention in it. Otherwise the checked text itself is shown.
 
-Kannada, Hindi and English, and also Tamil, Telugu, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia. A speaker has not checked those eight yet, and the app says so.
+## What leaves the phone
 
-## Privacy
+| | |
+|---|---|
+| Your page, goals and tax | Stay in your browser. There is no account and no database |
+| Your bank statement | Never leaves. Turn on flight mode and open one: it still works. The page may only talk to our own server, and the browser enforces that |
+| What you say or type | Goes through our server to Sarvam. We don't store it |
+| Sentences that are read aloud | Only after you say yes, and separately for amounts from your statement |
+| A payslip photo | Only if you add one. Sarvam keeps it for up to 45 days, and the app says so first |
 
-- We store nothing. The papers stay in your browser, and our server only passes them on.
-- **Sarvam's Document AI keeps uploaded papers for 45 days.** The app says this before anything is sent.
-- We never ask for net pay, bank details, address or Aadhaar, and never for an OTP or a password.
+"Tear everything out" empties the notebook. Nothing stays behind.
 
 ## What has been tested, and what has not
 
-Measured on the live service on 28 December 2026:
-
 | What | Result |
 |---|---|
-| Reading 47 pages, 16 of them made to look like tilted, shaded phone photos | All 712 printed values right |
-| Deposit lines in 11 passbooks | 75 of 75 found, with every month, date and amount right |
-| Twelve situations, with every paper read by Sarvam | 12 right answers. No month was called missing or short when it was not. Four times the app first asked to confirm a value |
-| Understanding questions in Kannada, Hindi and English | 35 of 36 that we had not used for tuning, and the right month in all 36 |
-| Time to read four payslips and a passbook | 10 seconds |
+| 45 descriptions of someone's money, written by another author who had not seen mine | 42 fully right, no wrong amount. In the other three, "I have none" was not noted, and the app then asks |
+| 60 questions by the same author | 58 understood |
+| Bank statements in 17 made-up layouts, printed as 29 PDFs | All 3,264 payments right. With a row missing or a digit changed, all refused |
+| Amounts spoken by the voice and heard again, in three languages | All right |
+| Rules for the page, the tax and the statement | 167 tests, among them 16 worked tax cases and eleven made-up people |
+| Server | 455 tests |
 
-- We drew all these papers and wrote all these questions ourselves, so real papers and real people will be harder. **It has not been tried on a real passbook or with real workers yet.**
-- An earlier run the same day had one mistake in 592 values: an extra zero in a long account number. The rules now allow for a miscounted zero.
-- 382 automatic tests pass, including the agreed cases. More than 500 random ones hide, repeat or cut off lines of a passbook to see if the app can be fooled.
-- A separate review tried to get wrong answers out of it and found twelve ways. The first live readings showed two more: every line came with the box of the whole table, and doubtful names were ignored. All are fixed and have tests.
-- To measure it again, see [eval/](eval/README.md).
+Another model, GPT-6.3 Astra, reviewed the plan before the first line of code and the finished app after it. It found 20 problems. The worst: card dues were promised to end that never would, and a late tax return showed a refund where money was due. All of them led to a change and a test.
+
+Not tested yet: a statement from a real bank. The layouts follow real ones, but every bank is a little different. If yours is refused, the message shows which headings were found, and nothing of what is in it.
 
 ## Limits
 
-- It checks only what was cut from your pay. It does not judge the employer's own share.
-- It does not handle arrears, or companies that run their own PF trust.
-- If you type a wrong download date for the passbook, it cannot know.
-- It is not legal advice.
+- It is for people with a salary. Tax covers salary and bank interest up to 50 lakh, for people under 60 who live in India.
+- It teaches. It is not a financial adviser, and says so on the first page.
+- All people, statements and payslips in this repository are made up.
 
-## Run it
+## Run it yourself
 
-You need Python 3.12.
-
-```sh
+```
 python -m venv .venv
-.venv/Scripts/activate          # on Mac or Linux: source .venv/bin/activate
-pip install -e ".[dev]"
-uvicorn app.main:app --port 8017
+.venv/bin/pip install ".[dev]"
+echo SARVAM_API_KEY=your-key > .env
+.venv/bin/uvicorn app.main:app --port 8000
 ```
 
-Open http://localhost:8017. The three examples work without a key. To read your own papers, copy `.env.example` to `.env` and add a key from [Sarvam](https://indus.sarvam.ai/key-management).
-
-```sh
-pytest                                         # all tests, no key needed
-python -m tools.make_samples                   # draws the made-up papers again
-python -m tools.read_samples                   # reads them with Sarvam. Shows the cost first
-python -m eval.make_eval --out eval/out --seed 7
-python -m eval.run_eval --set eval/out --what cases   # reading accuracy. Shows the cost first
-python -m eval.run_questions                   # understanding of spoken questions
-```
-
-## How it was made
-
-One person made this with AI coding tools. Claude, Codex and Gemini wrote much of the code, the translations and the made-up papers, and reviewed each other's work.
-
-All people, companies and papers in the examples are made up. This project is not connected with EPFO.
-
-MIT licence. See [LICENSE](LICENSE).
+Tests: `pytest` and `node --test "tests/first/*.test.mjs"`. The key stays on the server and in `.env`, which is never committed.

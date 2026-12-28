@@ -33,6 +33,11 @@ def sentence(key: str, values: dict[str, str], lang: Lang) -> str | None:
     return re.sub(r"\{(\w+)\}", lambda m: values.get(m[1], m[0]), text)
 
 
+def spoken(text: str) -> str:
+    """Helplines are said digit by digit. Read as amounts, they could be dialled wrongly."""
+    return re.sub(r"(?<![\d,.])(1930|14416|112)(?![\d,.]\d|\d)", lambda m: " ".join(m[1]), text)
+
+
 @lru_cache
 def facts() -> dict[str, str]:
     """The rates and limits in the explanations. A test keeps them equal to public/first/facts.js."""

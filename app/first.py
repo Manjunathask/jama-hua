@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from app import hearing, topics
 from app.payslips import INSTRUCTIONS, SCHEMA, Slip, to_slip
 from app.sarvam_api import Sarvam, SarvamProblem
-from app.words_first import card_text, sentence, words
+from app.words_first import card_text, sentence, spoken, words
 
 FirstLang = Literal["en-IN", "hi-IN", "kn-IN"]
 NAME = {"en-IN": "simple Indian English", "hi-IN": "everyday spoken Hindi", "kn-IN": "everyday spoken Kannada"}
@@ -114,12 +114,13 @@ async def explain(sarvam: Sarvam, asked: Ask, card: str) -> str:
 
 
 async def understand(sarvam: Sarvam, told: Tell, refuse: Callable[[str], Exception]) -> Understood:
-    """Reads the amounts, and reads again more carefully if they don't match the numbers that were said."""
+    """Reads the amounts, and reads them once more if they don't match the numbers that were said."""
     best: tuple[int, Understood] | None = None
     told = told.model_copy(update={"said": hearing.with_digits(told.said)})
+    cover_said = hearing.INSURANCE.search(told.said)
     # Sending money home does not say that someone lives on it. That is asked for later.
     depends_said = hearing.SUPPORTED.search(told.said)
-    for effort in ("low", "medium"):
+    for effort in ("medium", "low"):
         reply = await sarvam.write_json(hearing.tell_messages(told.said, told.asked), hearing.TOLD_SHAPE, effort)
         read = hearing.parse(reply, hearing.Told)
         if read is None:
@@ -128,11 +129,12 @@ async def understand(sarvam: Sarvam, told: Tell, refuse: Callable[[str], Excepti
         amounts, left = hearing.compare(read, said)
         doubts = len(left) + sum(not amount.sure for amount in amounts)
         if best is None or doubts < best[0]:
+            cover = read.cover if cover_said else "not said"
             seen = Understood(
                 amounts=amounts,
                 unused=left,
                 depends=read.depends if depends_said else "not said",
-                cover=read.cover,
+                cover=cover,
                 income=read.income,
             )
             best = (doubts, seen)
@@ -192,7 +194,7 @@ def routes(
         if text is None:
             raise refuse("bad_request")
         count(request)
-        sound = await service().speak(text, wanted.lang, VOICE[wanted.lang])
+        sound = await service().speak(spoken(text), wanted.lang, VOICE[wanted.lang])
         return Response(sound, media_type="audio/mpeg")
 
     @router.post("/payslip", status_code=202)
