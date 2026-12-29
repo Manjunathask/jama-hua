@@ -4,6 +4,7 @@ import { everyMonth } from "../calendar.js";
 import { FACTS } from "../facts.js";
 import { button, inline, link, pen, question, reader, row, saveFile, stuck } from "../parts.js";
 import { answered } from "../heard.js";
+import { putOnHomeScreen, wayHome } from "../keep.js";
 import { makePlan } from "../plan.js";
 import { gained, note as remember, timeToLook } from "../progress.js";
 import { line } from "../say.js";
@@ -90,6 +91,7 @@ export function page({ go, redraw }) {
     el("ul", { class: "steps also" }, [...plan.also].sort((a, b) => b.urgent - a.urgent).map((item) => reminder(item, go))),
     el("button", { type: "button", class: "option library", on: { click: () => go("words") } }, icon("book"), el("span", {}, el("b", {}, t("page.library")), el("small", {}, t("page.library_why")))),
     el("p", { class: "quiet small foot" }, t("page.footer")),
+    home(),
     link(t("nav.data"), () => go("data")));
   written = { ...me };
   return screen;
@@ -120,6 +122,17 @@ function remind(step, plan) {
   const box = el("div", {}, link(t("remind.open"), () => box.replaceChildren(stuck(el("div", { class: "note" }, el("p", { class: "ask" }, t("remind.ask")),
     el("div", { class: "chips" }, PAYDAYS.map((day) => button(day === -1 ? t("remind.last") : String(day), () => save(day), "chip"))))))));
   return box;
+}
+
+/** One tap next time, and a phone that doesn't clean the page away. */
+function home() {
+  const way = isExample() ? null : wayHome();
+  if (way === "apple") return el("p", { class: "strong" }, t("home.apple_late"));
+  if (way !== "ask") return null;
+  const place = el("div", {}, el("button", { type: "button", class: "option", on: { click: async () => {
+    if (await putOnHomeScreen()) place.replaceChildren(el("p", { class: "pen" }, t("home.done")));
+  } } }, icon("page"), el("span", {}, el("b", {}, t("home.ask")), el("small", {}, t("home.why")))));
+  return place;
 }
 
 const more = (how) => el("details", { class: "how" }, el("summary", {}, t("page.how")), el("p", {}, how));

@@ -1,9 +1,9 @@
 // What the notebook holds, what leaves the phone, and how to tear it all out.
 import { el } from "../../js/dom.js";
 import { forgetPassword } from "../attach.js";
-import { button, link, stuck, tell as announce } from "../parts.js";
+import { button, link, saveFile, stuck, tell as announce } from "../parts.js";
 import { forget } from "../say.js";
-import { book, put, tearOut } from "../store.js";
+import { book, copy, put, restore, tearOut } from "../store.js";
 import { LANGUAGES, lang, t, useLanguage } from "../words.js";
 import { forgetTalk } from "./ask.js";
 
@@ -38,6 +38,17 @@ export function data({ go, redraw }) {
     setTimeout(() => go("cover"), 750);
   }
 
+  const file = el("input", { type: "file", id: "copy", accept: "application/json,.json", class: "sr" });
+  const failed = el("p", { class: "problem", role: "status", hidden: true }, t("data.copy_failed"));
+  file.addEventListener("change", async () => {
+    const taken = file.files[0]?.size < 5_000_000 && restore(await file.files[0].text());
+    failed.hidden = Boolean(taken);
+    file.value = "";
+    if (!taken) return;
+    await useLanguage(book().lang ?? lang());
+    go("page");
+  });
+
   return el("section", { class: "page" },
     el("h1", {}, t("data.title")),
     el("h2", {}, t("data.here")),
@@ -46,6 +57,11 @@ export function data({ go, redraw }) {
     el("h2", {}, t("data.goes")),
     el("ul", { class: "dots" }, ["voice", "payslip", "count", "never"].map((key) => el("li", { class: key === "never" ? "strong" : null }, t(`data.goes.${key}`)))),
     el("div", { class: "space" }, clear),
+    el("h2", {}, t("data.move")),
+    el("p", {}, t("data.move.why")),
+    el("div", { class: "chips" }, button(t("data.save_copy"), () => saveFile("first-salary.json", "application/json", copy()), "chip"),
+      el("label", { class: "button chip", for: "copy", tabindex: 0 }, t("data.open_copy")), file),
+    failed,
     el("h2", {}, t("data.language")),
     el("div", { class: "chips" }, LANGUAGES.map(({ code, name }) =>
       button(name, async () => { await useLanguage(code); put({ lang: code }); redraw(); }, `chip ${code === lang() ? "strong" : ""}`))),

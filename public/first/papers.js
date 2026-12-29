@@ -147,7 +147,7 @@ function payItem(rows, start) {
     if (row.amounts.length) amounts = row.amounts;
     label += " " + row.label;
     const key = payKey(label);
-    if (key && amounts.length) return { key, amounts, end: i };
+    if (key) return { key, amounts, end: i };
   }
 }
 
@@ -183,6 +183,9 @@ function readRows(rows, slip, labels) {
 
 function slipTables(lines) {
   const tables = [[], [], []];
+  function add(index, words) {
+    if (words.length) tables[index].push({ words, ...payRow(words) });
+  }
   let split = null;
   for (const { words, text } of lines) {
     if (/\btax (?:computation|statement|summary|sheet|worksheet|projection|working)\b/.test(text)) break;
@@ -190,11 +193,8 @@ function slipTables(lines) {
       const right = words.find(w => /^deductions\b/.test(w.text));
       if (right) split = right.x1 - 0.01;
     }
-    function add(index, cells) {
-      if (cells.length) tables[index].push({ words: cells, ...payRow(cells) });
-    }
     if (split == null) add(0, words);
-    else if (payKey(payRow(words).label) === "net" && words[0].x1 < split && words.at(-1).x1 >= split) {
+    else if (words[0].x1 < split && words.at(-1).x1 >= split && payKey(payRow(words).label) === "net") {
       // A single net figure often spans both halves of the table.
       add(2, words);
     } else {
@@ -255,7 +255,7 @@ function period(text, form) {
 }
 
 function deducted(lines) {
-  for (const [i, line] of lines.entries()) {
+  for (let i = 0; i < lines.length; i++) {
     if (!summary.test(join(lines.slice(i, i + 3)))) continue;
     for (const row of lines.slice(i, i + 18)) {
       if (!/^total\s*\(?\s*rs\b/.test(row.text)) continue;

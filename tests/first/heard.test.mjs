@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answered, doubtful, fromTold } from "../../public/first/heard.js";
+import { answered, doubtful, fromTold, news } from "../../public/first/heard.js";
 
 const told = (amounts, rest = {}) => ({
   amounts: amounts.map(([field, rupees, what = field, sure = true]) => ({ field, rupees, what, sure })),
@@ -41,4 +41,27 @@ test("a weak month becomes the month of the page", () => {
   assert.deepEqual(answered("weak_month", 15000), { weak_month: 15000, comes_in: 15000 });
   assert.deepEqual(answered("own_costs", 20000), { own_costs: 20000, costs: null });
   assert.deepEqual(answered("emi", 0), { emi: 0 });
+});
+
+const page = { comes_in: 50000, own_costs: 20000, costs: [{ what: "rent", rupees: 12000 }, { what: "food", rupees: 8000 }], in_savings: 90000 };
+
+test("news changes only what was said", () => {
+  assert.deepEqual(news(told([["comes_in", 60000]]), page), { change: { comes_in: 60000 }, ask: null });
+  assert.deepEqual(news(told([["in_savings", 200000], ["card", 0]]), page), { change: { in_savings: 200000, card: 0 }, ask: null });
+});
+
+test("a new rent replaces the rent, not everything", () => {
+  const { change, ask } = news(told([["cost", 15000, "Rent"]]), page);
+  assert.equal(change.own_costs, 23000);
+  assert.deepEqual(change.costs, [{ what: "rent", rupees: 15000 }, { what: "food", rupees: 8000 }]);
+  assert.equal(ask, null);
+});
+
+test("if the page knows only a total, one cost is not enough", () => {
+  assert.deepEqual(news(told([["cost", 15000, "rent"]]), { ...page, costs: null }), { change: {}, ask: "own_costs" });
+  assert.deepEqual(news(told([["cost", 2000, "gym"]]), page), { change: {}, ask: "own_costs" });
+});
+
+test("a new total replaces the total", () => {
+  assert.deepEqual(news(told([["all_costs", 26000]]), page).change, { own_costs: 26000, costs: null });
 });

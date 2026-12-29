@@ -10,6 +10,7 @@ DISTRESS_ABOVE = 0.60
 KINDS = {
     "next": "Asks what to do with their money now, what to do first or next, or how to start saving",
     "page": "Asks what is left over at the end of their month, or how big their own safety money should be",
+    "update": "Tells that an amount of theirs is new or has changed: salary, rent, savings, loan or card bill",
     "afford": "Asks whether they can buy or afford a thing or a monthly cost, or how long to save for it",
     "tax": "Asks if they must pay income tax or file a return, or which tax regime is better",
     "spending": "Asks about their own past payments: how much, how often, where or to whom, or what came in",

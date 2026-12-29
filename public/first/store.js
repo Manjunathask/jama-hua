@@ -1,4 +1,6 @@
 // Everything the notebook holds. It lives in this browser and nowhere else.
+import { holdOn } from "./keep.js";
+
 const KEY = "first-salary";
 const FRESH = { lang: null, opened: false, name: "", me: {}, goals: [], tax: {}, statement: null, learnt: {}, later: [], history: [], aloud: [], papers: { payslips: [], forms: [] } };
 
@@ -23,6 +25,7 @@ export function put(change) {
     borrowed = { ...borrowed, ...change };
     return;
   }
+  if (!mine.opened && change.opened) holdOn();
   mine = { ...mine, ...change };
   try {
     localStorage.setItem(KEY, JSON.stringify(mine));
@@ -66,6 +69,25 @@ export function dropStatement() {
 
 export const borrow = (example) => (borrowed = { ...FRESH, lang: mine.lang, ...example });
 export const giveBack = () => (borrowed = null);
+
+/** Everything in the notebook as one text, for another phone. */
+export const copy = () => JSON.stringify({ app: "first-salary", ...mine });
+
+/** Takes over a copy. False if the text is none of ours. */
+export function restore(text) {
+  let found;
+  try {
+    found = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  const alike = (value, model) => model === null || (value !== null && typeof value === typeof model && Array.isArray(value) === Array.isArray(model));
+  if (found?.app !== "first-salary" || !Object.keys(FRESH).every((key) => found[key] === undefined || found[key] === null || alike(found[key], FRESH[key]))) return false;
+  borrowed = null;
+  mine = { ...FRESH };
+  put(Object.fromEntries(Object.keys(FRESH).filter((key) => found[key] != null).map((key) => [key, found[key]])));
+  return true;
+}
 
 export function tearOut() {
   borrowed = null;

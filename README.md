@@ -27,7 +27,8 @@ Most apps for this answer "where did my money go?" This one starts with the ques
 
 - **Ask anything.** "Can I buy a phone for 40,000?" is answered from your own page, and never at the cost of your safety money. "What is an FD?" is explained in two or three sentences.
 - **Where it goes.** Open a bank statement as PDF. It is read on the phone and never uploaded. See a usual month, what repeats, and what the bank charges. Then ask: "How much did I spend on snacks last month?"
-- **Income tax.** The whole sum, line by line like in a notebook, for both open years. Whether you must file, until when, what being late costs, and how to do it yourself for free.
+- **Income tax from your papers.** Add your Form 16 or payslips and the page fills itself. They are read on the phone. If Form 16 holds the employer's own tax sum, the app works it out again with the same numbers and says whether both agree. Months without a payslip are asked for, never guessed. Then: the whole sum line by line, whether you must file, until when, and how to do it yourself for free.
+- **Just say what changed.** "I got a raise, it's 60 thousand now" changes the page after a yes. Every field for an amount has a small microphone too.
 - **When will you need this money?** What people use for tomorrow, for three years and for twenty, what can go wrong, and what 1,000 a month becomes. The same page for everyone.
 - **Payday reminder** in your phone's own calendar, goals, and a check whether your PF really arrives ([Jama Hua?](docs/pf/README.md)).
 
@@ -49,7 +50,7 @@ Most apps for this answer "where did my money go?" This one starts with the ques
 | Sarvam 105B | Turns a sentence into amounts, and a question into a search that runs on the phone. Explains money words from checked notes | [hearing.py](app/hearing.py), [first.py](app/first.py) |
 | Sarvam Prism | Decides in one call what is asked, about which subject, and whether someone sounds hopeless. Also reads every written explanation before it is shown | [topics.py](app/topics.py) |
 | Bulbul v4 Flash | Reads the page and the answers aloud, one voice per language | [words_first.py](app/words_first.py) |
-| Document AI | Reads a payslip, and the papers of the PF check | [payslips.py](app/payslips.py) |
+| Document AI | Reads payslips that the phone can't, such as photos, and the papers of the PF check | [payslips.py](app/payslips.py) |
 
 How mistakes are caught:
 
@@ -65,7 +66,8 @@ How mistakes are caught:
 | Your bank statement | Never leaves. Turn on flight mode and open one: it still works. The page may only talk to our own server, and the browser enforces that |
 | What you say or type | Goes through our server to Sarvam. We don't store it |
 | Sentences that are read aloud | Only after you say yes, and separately for amounts from your statement |
-| A payslip photo | Only if you add one. Sarvam keeps it for up to 45 days, and the app says so first |
+| Payslips and Form 16 as PDF | Read on the phone, like the statement. A Form 16 is never sent anywhere |
+| A photo of a payslip | Only after a yes for that photo. Sarvam keeps it for up to 45 days, and the app says so first |
 
 "Tear everything out" empties the notebook. Nothing stays behind.
 
@@ -77,12 +79,13 @@ How mistakes are caught:
 | 60 questions by the same author | 58 understood |
 | Bank statements in 17 made-up layouts, printed as 29 PDFs | All 3,264 payments right. With a row missing or a digit changed, all refused |
 | Amounts spoken by the voice and heard again, in three languages | All right |
-| Rules for the page, the tax and the statement | 167 tests, among them 16 worked tax cases and eleven made-up people |
+| Payslips and Form 16 in 17 made-up layouts, printed as PDF | All read right. With a digit changed or a page missing, refused |
+| Rules for the page, the tax and the papers | 245 tests, among them 16 worked tax cases and eleven made-up people |
 | Server | 456 tests |
 
 Another model, GPT-6.3 Astra, reviewed the plan before the first line of code and the finished app after it. It found 20 problems. The worst: card dues were promised to end that never would, and a late tax return showed a refund where money was due. Every one led to a change. The sums, the reading of amounts and the server also got a test for it; what happens on the screens was checked by hand.
 
-Not tested yet: a statement from a real bank. The layouts follow real ones, but every bank is a little different. If yours is refused, the message shows which headings were found, and nothing of what is in it.
+Not tested yet: a statement from a real bank, and payslips from real employers. The layouts follow real ones, but every bank is a little different. If yours is refused, the message shows which headings were found, and nothing of what is in it.
 
 ## Limits
 

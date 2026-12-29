@@ -118,7 +118,8 @@ runQuery(query, rows, learnt, today)
 | A bank statement, its rows and every amount found in it | Nowhere. Not to speech either, unless the person taps "say it aloud" and agrees |
 | What the person says or types | Our server passes it to Sarvam to be understood |
 | Sentences read aloud from the page | Our server passes them to Sarvam to be spoken |
-| A payslip photo | Sarvam's Document AI, after a clear yes. Sarvam keeps it for up to 45 days |
+| A payslip that the phone can't read, such as a photo | Sarvam's Document AI, after a yes for that paper. Sarvam keeps it for up to 45 days |
+| Payslips and Form 16 as PDF with text | Nowhere |
 
 Our server stores none of it. To stop misuse it counts requests per internet address, in memory, for up to a day.
 
@@ -169,4 +170,10 @@ withMore(result, more, usual)   // { salary, tds }  after the person said how ma
 
 Every field for an amount has a small microphone. `amountSaid(text)` finds the amount in what was heard, in three languages, without a model. The amount stands in the field and can be changed.
 
-Left out on purpose: joining several statements (two accounts could be mixed up unseen), and changing single costs by voice.
+"My salary is 60,000 now" changes the page after a yes, with before and after (`news(told, me)`). A new rent replaces the rent if the page knows it. If the page knows only the total of all costs, the app asks for the new total instead of guessing.
+
+### Keeping it
+
+The notebook lives in one browser. So it can be put on the home screen, and copied to another phone as a file. An iPhone forgets websites after about a week without a visit, unless they are on the home screen, and the app says so before anything is written.
+
+Left out on purpose: joining several statements, because two accounts could be mixed up unseen.

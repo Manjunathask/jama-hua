@@ -37,3 +37,21 @@ export function answered(key, value) {
   if (key === "weak_month") return { weak_month: value, comes_in: value };
   return { [key]: value };
 }
+
+const sameThing = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * What someone's news changes on their page: "my savings are 2 lakh now". One cost, such as a new
+ * rent, replaces the same cost. If the page knows only the total, `ask` says that the total is needed.
+ */
+export function news(told, me) {
+  const { costs, own_costs, package: yearly, ...change } = fromTold(told, me);
+  const single = told.amounts.filter(({ field }) => field === "cost");
+  if (!single.length || told.amounts.some(({ field }) => field === "all_costs")) {
+    return { change: own_costs == null ? change : { ...change, own_costs, costs: null }, ask: null };
+  }
+  const known = me.costs ?? [];
+  if (!known.length || !single.every(({ what }) => known.some((cost) => sameThing(cost.what, what)))) return { change, ask: "own_costs" };
+  const now = known.map((cost) => ({ ...cost, rupees: single.find(({ what }) => sameThing(what, cost.what))?.rupees ?? cost.rupees }));
+  return { change: { ...change, costs: now, own_costs: now.reduce((total, cost) => total + cost.rupees, 0) }, ask: null };
+}

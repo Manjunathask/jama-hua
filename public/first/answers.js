@@ -34,6 +34,12 @@ function ownPage(me, plan) {
   return { lines, links: [toPage] };
 }
 
+/** "a bike" as the name of a goal: "Bike". */
+function titled(thing) {
+  const name = (thing ?? "").trim().replace(/^(an?|the|my|new)\s+/i, "").slice(0, 24);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 /** `wish` is { price, monthly, thing }. What is not known yet is asked for before any yes. */
 export function canBuy(wish, me, plan) {
   if (!wish.price) return { lines: [line("answer.afford.price")], price: wish };
@@ -46,7 +52,7 @@ export function canBuy(wish, me, plan) {
   if (result.months) Object.assign(values, { months: months(result.months), when: monthName(result.when) });
   const lines = [line(`answer.afford.${result.state}`, values)];
   if (result.months && me.income !== "steady") lines.push(line("answer.uncertain"));
-  const goal = result.when && { name: wish.thing?.slice(0, 24) || t("goals.idea.any"), amount: wish.price, saved: Math.min(plan.free, wish.price), by: result.when };
+  const goal = result.when && { name: titled(wish.thing) || t("goals.idea.any"), amount: wish.price, saved: Math.min(plan.free, wish.price), by: result.when };
   return { lines, links: [goal && { label: "answer.make_goal", goal }, toPage] };
 }
 
