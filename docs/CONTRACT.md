@@ -125,3 +125,48 @@ Our server stores none of it. To stop misuse it counts requests per internet add
 ## Investing: the same words for everyone
 
 Shares, funds and other securities appear only in a small library that is identical for every reader. No personal amount, goal or result is ever connected to them. The page never says that someone is ready to invest or which kind of product suits them.
+
+## Less typing (added 29 December)
+
+People should not have to copy numbers that a paper, the statement or their own voice already holds. Nothing is filled in silently: each value shows where it came from and can be changed, and nothing is guessed. GPT-6.3 Astra reviewed the first version of this plan. It would have multiplied one payslip by twelve, which repeats a bonus eleven times and invents tax that was never cut.
+
+### Papers, read on the phone: `papers.js`
+
+```js
+readPaper(pages)   // the same words with places that readStatement gets
+// { kind: "payslip" | "form16" | "other", ok, problem, details, payslip, form16 }
+payslip: { month, gross, cuts, net, tds, pf, prof_tax, basic, hra }
+form16:  { year, from, to, salary, other_employer, exempt, hra_exempt, lta_exempt, prof_tax, saved123, own_nps, employer_nps,
+           health, interest, tds, employer_tax, new_regime }
+```
+
+- Whole rupees. `null` means not printed. Never a zero that is not on the paper.
+- **A payslip counts only if gross, cuts and net are all printed and gross minus cuts is net, to the rupee.** They come from the column of this month's pay, not from a fixed, arrears or year-to-date column. The single amounts come from the same column.
+- **Form 16** has one official layout. `salary` is line 1(d). `other_employer` is line 1(e), which only tells that another employer exists. `exempt` is the total of line 2. `tds` is the total deducted in Part A. `employer_tax` is "Net tax payable". It counts only if the lines add up: 1(a) + 1(b) + 1(c) = 1(d).
+- Form 16 is never sent anywhere. A payslip that can't be read on the phone is sent to Sarvam only after a yes of its own.
+
+### From papers to a year: `year.js`
+
+```js
+fromPapers({ payslips, forms }, year)
+// { source, salary, tds, pf, prof_tax, basic, hra, exempt, interest, months, usual, twice, both, elsewhere, other_employer }
+withMore(result, more, usual)   // { salary, tds }  after the person said how many other months bring a salary
+```
+
+- Only papers from the chosen year count. `elsewhere` names the other years.
+- Form 16 papers are added up over employers, and payslips are then not used for salary and tax.
+- Payslips are added up. The same month with the same amounts counts once (`twice`). The same month with different amounts counts twice, because it can be a second job, and is named (`both`).
+- **Months without a paper are asked for, never filled in.** `usual` is the middle one of the payslips, offered as a start. Tax already cut is only what the papers show, and it is `null` as long as months are missing.
+
+### What the app already knows
+
+| Field | Filled from |
+|---|---|
+| Interest from banks | Interest in the bank statement, as an amount to edit, with the months it covers. It goes when the statement goes |
+| A goal | "Can I buy a bike?" answered with "in 4 months" offers to write the goal down |
+
+### Saying instead of typing
+
+Every field for an amount has a small microphone. `amountSaid(text)` finds the amount in what was heard, in three languages, without a model. The amount stands in the field and can be changed.
+
+Left out on purpose: joining several statements (two accounts could be mixed up unseen), and changing single costs by voice.
