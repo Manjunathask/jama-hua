@@ -120,6 +120,7 @@ p > .pen, li > .pen { line-height: 1; }
 .button.danger { background: var(--red); color: #fff; }
 .button.chip { min-height: 46px; padding: 8px 16px; border-radius: 6px; font-size: 18px; font-weight: 500; background: var(--card); box-shadow: 0 0 0 1px var(--edge), 0 1px 2px rgb(35 44 56 / 0.14); }
 .button.chip.strong { background: var(--ink); color: #fff; font-weight: 600; }
+.button.chip.danger { background: var(--red); font-weight: 600; }
 .button:active, .option:active, .mic:active { transform: translateY(1px); }
 .link { display: block; min-height: calc(var(--line) + 10px); margin: 0 0 -10px; color: var(--ink); font-weight: 600; text-align: left; text-decoration: underline 1.5px; text-underline-offset: 5px; }
 .options { display: grid; gap: 12px; margin-top: 10px; }
