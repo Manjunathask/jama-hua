@@ -2,7 +2,7 @@
 
 **You start to earn, and the money just lies in the bank. First Salary is the elder sister who has been through it. Tell her in one sentence what comes in, what goes out and what is lying there. She writes your page: what is left, what to keep safe, and what to do next.**
 
-**Try it on your phone: [firstsalary.vercel.app](https://firstsalary.vercel.app)**. No sign-up. In English, हिन्दी and ಕನ್ನಡ.
+**Try it on your phone: [firstsalary.vercel.app](https://firstsalary.vercel.app)**. No sign-up. The pages are in English, हिन्दी and ಕನ್ನಡ, and you can talk to it in ten Indian languages.
 
 ![An open school notebook. On the cover: First Salary, name Asha, subject My money. On the page, in pen: 50,000 comes in, 30,000 goes out, 20,000 is left over. "If the salary stopped today, this would last you about 6 months." Safety money is ticked. Next step, marked in yellow: give 90,000 a job.](public/first/share.png)
 
@@ -16,7 +16,7 @@ Most apps for this answer "where did my money go?" This one starts with the ques
 
 ## The first two minutes
 
-1. **Say it.** "I get 50 thousand. Rent and food take 22, I send 8 home, and 1.8 lakh is in the bank." In any language. No language has to be chosen first.
+1. **Say it.** "I get 50 thousand. Rent and food take 22, I send 8 home, and 1.8 lakh is in the bank." In English or in any of ten Indian languages. None has to be chosen first.
 2. **Check it.** The app writes down what it heard and asks "Did I hear you right?" An amount it isn't sure about is marked.
 3. **Four taps.** Any card bill left over? Money sent home? Loan instalments? Will your income go on like this?
 4. **Your page.** What is left each month, how long the money would last without a salary, and one next step with the reason and the sum behind it.
@@ -25,7 +25,7 @@ Most apps for this answer "where did my money go?" This one starts with the ques
 
 ## What else it does
 
-- **Ask anything.** "Can I buy a phone for 40,000?" is answered from your own page, and never at the cost of your safety money. "What is an FD?" is explained in two or three sentences.
+- **Ask anything.** "Can I buy a phone for 40,000?" is answered from your own page, and never at the cost of your safety money. "What is an FD?" is explained in two or three sentences, in the language of the question.
 - **Where it goes.** Open a bank statement as PDF. It is read on the phone and never uploaded. See a usual month, what repeats, and what the bank charges. Then ask: "How much did I spend on snacks last month?"
 - **Income tax from your papers.** Add your Form 16 or payslips and the page fills itself. They are read on the phone. If Form 16 holds the employer's own tax sum, the app works it out again with the same numbers and says whether both agree. Months without a payslip are asked for, never guessed. Then: the whole sum line by line, whether you must file, until when, and how to do it yourself for free.
 - **Just say what changed.** "I got a raise, it's 60 thousand now" changes the page after a yes. Every field for an amount has a small microphone too.
@@ -46,7 +46,7 @@ Most apps for this answer "where did my money go?" This one starts with the ques
 
 | Product | What it does here | Code |
 |---|---|---|
-| Saaras v4 | Hears any language without asking which one | [sarvam_api.py](app/sarvam_api.py) |
+| Saaras v4 | Hears ten Indian languages and English without asking which one | [sarvam_api.py](app/sarvam_api.py) |
 | Sarvam 105B | Turns a sentence into amounts, and a question into a search that runs on the phone. Explains money words from checked notes | [hearing.py](app/hearing.py), [first.py](app/first.py) |
 | Sarvam Prism | Decides in one call what is asked, about which subject, and whether someone sounds hopeless. Also reads every written explanation before it is shown | [topics.py](app/topics.py) |
 | Bulbul v4 Flash | Reads the page and the answers aloud, one voice per language | [words_first.py](app/words_first.py) |
@@ -79,6 +79,7 @@ How mistakes are caught:
 | 60 questions by the same author | 58 understood |
 | Bank statements in 17 made-up layouts, printed as 29 PDFs | All 3,264 payments right. With a row missing or a digit changed, all refused |
 | Amounts spoken by the voice and heard again, in three languages | All right |
+| The same sentence and two questions in Tamil, Telugu, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia ([run_languages.py](eval/run_languages.py)) | All 48 amounts right, typed and spoken by a synthetic voice, and all 16 questions understood. It's one sentence per language, so a first sign, not a proof |
 | Payslips and Form 16 in 17 made-up layouts, printed as PDF | All read right. With a digit changed or a page missing, refused |
 | Rules for the page, the tax and the papers | 259 tests, among them 16 worked tax cases and eleven made-up people |
 | Server | 456 tests |
