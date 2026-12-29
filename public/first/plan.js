@@ -1,3 +1,5 @@
+import { missed } from "./grow.js";
+
 const monthly = ["comes_in", "own_costs", "sent_home", "emi", "already_saving"];
 const lying = ["in_savings", "in_deposits"];
 // Without these nobody can say what money is free. The rest makes the page more exact.
@@ -91,6 +93,19 @@ function cardPayment(card, savings, reserve, left, rate) {
   return { card, interest, from_savings, rest, months, never: rest > 0 && left > 0 && months == null };
 }
 
+const YEARS = 5;
+const worthSaying = 1_000;
+
+/** What it costs if the money that has no job just goes on lying in a savings account. */
+function leftLying(me, { essentials, left }, free, facts) {
+  // Safety money is not counted, and neither is what lies in deposits already.
+  const amount = Math.min(free ?? 0, (me.in_savings ?? 0) - essentials);
+  if (amount <= 0) return null;
+  const monthly = Math.max(0, left ?? 0);
+  const cost = missed(facts, YEARS, amount, monthly);
+  return cost < worthSaying ? null : { amount, monthly, years: YEARS, cost };
+}
+
 function steps(me, facts, monthlyBudget, safety, free) {
   const { left, essentials } = monthlyBudget;
   const card = me.card ?? null;
@@ -115,7 +130,7 @@ function steps(me, facts, monthlyBudget, safety, free) {
   add("cushion", card == null ? null : card === 0 || covered, { target: essentials, have: savings });
   add("card", card == null ? null : card === 0, payment);
   add("safety", safety.done, safety);
-  add("free", free == null || monthlyBudget.missing.length ? null : free === 0, { amount: free });
+  add("free", free == null || monthlyBudget.missing.length ? null : free === 0, { amount: free, idle: leftLying(me, monthlyBudget, free, facts) });
   const before = path.slice(0, path.findIndex(step => step.id === next));
   return { path, next, sure: next != null && before.every(step => step.state === "done") };
 }

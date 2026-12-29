@@ -19,7 +19,7 @@ Most apps for this answer "where did my money go?" This one starts with the ques
 1. **Say it.** "I get 50 thousand. Rent and food take 22, I send 8 home, and 1.8 lakh is in the bank." In English or in any of ten Indian languages. None has to be chosen first.
 2. **Check it.** The app writes down what it heard and asks "Did I hear you right?" An amount it isn't sure about is marked.
 3. **Four taps.** Any card bill left over? Money sent home? Loan instalments? Will your income go on like this?
-4. **Your page.** What is left each month, how long the money would last without a salary, and one next step with the reason and the sum behind it.
+4. **Your page.** What is left each month, how long the money would last without a salary, and one next step with the reason and the sum behind it. If money is just lying around, it says what that costs: "Five years like this would cost you about ₹1,75,000."
 
 ![Three screens. A sentence in Kannada became three amounts. Asha's page with her next step. Two questions with answers: "Can I buy a phone for 40,000?" and "What happens if I pay only the minimum due?"](docs/pictures/first-talk.png)
 
@@ -81,7 +81,7 @@ How mistakes are caught:
 | Amounts spoken by the voice and heard again, in three languages | All right |
 | The same sentence and two questions in Tamil, Telugu, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia ([run_languages.py](eval/run_languages.py)) | All 48 amounts right, typed and spoken by a synthetic voice, and all 16 questions understood. It's one sentence per language, so a first sign, not a proof |
 | Payslips and Form 16 in 17 made-up layouts, printed as PDF | All read right. With a digit changed or a page missing, refused |
-| Rules for the page, the tax and the papers | 259 tests, among them 16 worked tax cases and eleven made-up people |
+| Rules for the page, the tax and the papers | 263 tests, among them 16 worked tax cases and eleven made-up people |
 | Server | 456 tests |
 
 Another model, GPT-6.3 Astra, reviewed the plan before the first line of code and the finished app after it. It found 20 problems. The worst: card dues were promised to end that never would, and a late tax return showed a refund where money was due. Every one led to a change. The sums, the reading of amounts and the server also got a test for it; what happens on the screens was checked by hand.

@@ -50,7 +50,7 @@ export function page({ go, redraw }) {
 
   const spoken = [];
   const speakable = (text, look) => {
-    const node = el("p", { class: look ?? null }, text.text);
+    const node = el("p", { class: look || null }, text.text);
     spoken.push([text, node]);
     return node;
   };
@@ -63,12 +63,12 @@ export function page({ go, redraw }) {
 
   const steps = el("ol", { class: "steps" }, shown(plan.path, me).map((step) => {
     if (step.state === "unknown") return unknown(step, plan, write);
-    const { title, why, how, working } = explain(step, me, plan);
+    const { title, why, how, working, small } = explain(step, me, plan);
     const open = step.state === "next";
-    const paragraph = (text, look) => (open ? speakable(text, look) : el("p", { class: look }, text.text));
+    const paragraph = (text, look) => (open ? speakable(text, look) : el("p", { class: look || null }, text.text));
     const heading = paragraph(title, "title");
     if (open) heading.replaceChildren(el("span", { class: "marked" }, title.text));
-    const body = [why.map((text) => paragraph(text)), working && el("p", { class: "pen working" }, working), open && how && more(how),
+    const body = [why.map((text) => paragraph(text, text.loud && "pen says")), small && el("p", { class: "quiet small" }, small), working && el("p", { class: "pen working" }, working), open && how && more(how),
       open && step.id === "free" && link(t("when.title"), () => go("words/when")),
       open && ["safety", "card"].includes(step.id) && plan.left > 0 && remind(step, plan)];
     return el("li", { class: step.state }, el("span", { class: "tick" }), open ? el("div", {}, heading, body) : el("details", {}, el("summary", {}, heading), body));

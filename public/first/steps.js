@@ -38,10 +38,16 @@ const describe = {
       working: `${number(plan.essentials)} × ${count} = ${number(target)}`,
     };
   },
-  free({ amount }) {
-    return amount > 0
-      ? { title: line("step.free", { amount: rupees(amount) }), why: [line("step.free.why")] }
-      : { title: line("step.free.none"), why: [] };
+  free({ amount, idle }) {
+    if (amount === 0) return { title: line("step.free.none"), why: [] };
+    const why = [line("step.free.why")];
+    if (idle) why.push({ ...line("step.free.cost", { cost: rupees(idle.cost) }), loud: true });
+    const rates = { savings_rate: FACTS.savings_rate.value, deposit_rate: FACTS.deposit_rate.value };
+    return {
+      title: line("step.free", { amount: rupees(amount) }),
+      why,
+      small: idle && (idle.monthly ? t("step.free.cost_monthly", { ...rates, monthly: rupees(idle.monthly) }) : t("step.free.cost_now", rates)),
+    };
   },
 };
 

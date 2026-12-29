@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { everyMonth, firstDate, once } from "../../public/first/calendar.js";
 import { FACTS } from "../../public/first/facts.js";
-import { grown, table } from "../../public/first/grow.js";
+import { grown, missed, table } from "../../public/first/grow.js";
 import { gained, note, timeToLook } from "../../public/first/progress.js";
 
 test("1,000 a month in a tin box is just that", () => {
@@ -14,6 +14,14 @@ test("1,000 a month at a yearly rate", () => {
   // One year at 12%: twelve payments that earn between one and twelve months.
   assert.equal(grown(12, 1), 12800);
   assert.ok(grown(6.25, 10) > grown(2.5, 10));
+});
+
+test("what a savings account brings less than deposits, rounded down", () => {
+  // Checked with the closed formula for a sum with regular payments: 1,75,123 and 8,907 and 445.
+  assert.equal(missed(FACTS, 5, 75_000, 25_000), 175_000);
+  assert.equal(missed(FACTS, 5, 40_000, 0), 8_900);
+  assert.equal(missed(FACTS, 5, 2_000, 0), 400);
+  assert.equal(missed(FACTS, 5, 0, 0), 0);
 });
 
 test("PPF is shown only from the 15 years it is locked for", () => {

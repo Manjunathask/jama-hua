@@ -57,7 +57,7 @@ Path steps and when each is **not** done:
 | `cushion` | `card > 0` and savings are below one month of essentials | `target`, `have` |
 | `card` | `card > 0` | `card`, `from_savings` (never touches one month of essentials), `rest`, `months` from `left`, or `null` |
 | `safety` | `safety.short > 0` | the safety object |
-| `free` | `free > 0` | `amount` |
+| `free` | `free > 0` | `amount`, and `idle: { amount, monthly, years, cost }` or `null`: what this money and what is left over each month would bring less in a savings account than in plain bank deposits, after five years at today's rates. Never counts safety money or money that is in deposits already. Rounded down, and only from ₹1,000 |
 
 States: `done`, `next` (the first one not done), `later`, `unknown` (the amounts it needs are missing, so the page asks for them right there). If everything is done, `next` is `null`.
 

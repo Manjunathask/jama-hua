@@ -75,7 +75,7 @@ test("Large depositor", () => {
   const p = plan({ comes_in: 60_000, in_savings: 600_000 });
   assert.equal(p.next, "free");
   assert.deepEqual(p.bank_limit, { limit: 500_000, over: 100_000 });
-  assert.deepEqual(step(p, "free").data, { amount: 525_000 });
+  assert.deepEqual(step(p, "free").data, { amount: 525_000, idle: { amount: 525_000, monthly: 35_000, years: 5, cost: 338_000 } });
 });
 
 test("Existing investor", () => {
@@ -443,4 +443,22 @@ test("goals wait for dues and safety money", () => {
   assert.equal(fit({ card: 1 }, 5_000), "card");
   assert.equal(fit({ comes_in: 20_000 }, 5_000), "gap");
   assert.equal(fit({ emi: null }, 5_000), "unknown");
+});
+
+const idle = (changes) => plan(changes).path.find(({ id }) => id === "free").data.idle;
+
+test("what it costs to leave the money lying", () => {
+  assert.deepEqual(idle({ own_costs: 25_000, in_savings: 150_000 }), { amount: 75_000, monthly: 25_000, years: 5, cost: 175_000 });
+  assert.deepEqual(idle({ own_costs: 30_000, in_savings: 180_000 }), { amount: 90_000, monthly: 20_000, years: 5, cost: 146_000 });
+});
+
+test("safety money and deposits do not count as lying around", () => {
+  assert.equal(idle({ own_costs: 25_000, in_savings: 75_000 }), null);
+  assert.equal(idle({ own_costs: 25_000, in_savings: 40_000, in_deposits: 200_000 }).amount, 15_000);
+  assert.equal(idle({ own_costs: 25_000, in_savings: 20_000, in_deposits: 200_000 }), null);
+});
+
+test("a month with nothing left over adds nothing", () => {
+  assert.deepEqual(idle({ comes_in: 25_000, own_costs: 25_000, in_savings: 115_000 }), { amount: 40_000, monthly: 0, years: 5, cost: 8_900 });
+  assert.equal(idle({ comes_in: 25_000, own_costs: 25_000, in_savings: 77_000 }), null);
 });

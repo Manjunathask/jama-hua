@@ -97,6 +97,7 @@ p > .pen, li > .pen { line-height: 1; }
 .steps li + li { margin-top: 0; }
 .steps .title { font-weight: 600; color: var(--text); }
 .steps p { color: #3c4754; }
+.steps .pen { color: var(--ink); }
 .steps summary { list-style: none; }
 .steps summary::-webkit-details-marker { display: none; }
 .tick { position: absolute; left: -44px; top: 6px; width: 21px; height: 21px; border: 2px solid var(--ink); border-radius: 3px; background: var(--paper); font: 700 18px / 18px var(--pen); color: var(--ink); text-align: center; }
