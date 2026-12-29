@@ -63,9 +63,20 @@ test("one Form 16 that names another employer is not the whole story", () => {
   assert.deepEqual([papers.other_employer, papers.employer_tax], [true, null]);
 });
 
-test("rent and travel money are free of tax only under the old regime, the rest under both", () => {
-  const papers = fromPapers({ forms: [form({ exempt: 130000, hra_exempt: 96000, lta_exempt: 10000, employer_nps: 20000, new_regime: false })] }, "2025-26");
-  assert.deepEqual([papers.exempt, papers.hra_exempt], [44000, 96000]);
+test("what an old-regime paper leaves out counts only under the old regime", () => {
+  const papers = fromPapers({ forms: [form({ exempt: 150000, hra_exempt: null, lta_exempt: null, employer_nps: 20000, new_regime: false })] }, "2025-26");
+  assert.deepEqual([papers.exempt, papers.old_exempt], [20000, 150000]);
+});
+
+test("what a new-regime paper leaves out counts under both", () => {
+  const papers = fromPapers({ forms: [form({ exempt: 12000, new_regime: true })] }, "2025-26");
+  assert.deepEqual([papers.exempt, papers.old_exempt], [12000, 0]);
+  assert.deepEqual(fromPapers({ forms: [form({ exempt: 12000, new_regime: null })] }, "2025-26").exempt, 0);
+});
+
+test("the tax of one employer is not the tax of two", () => {
+  const papers = fromPapers({ forms: [form({ salary: 700000, tds: 30000 }), form({ salary: 700000, tds: null })] }, "2025-26");
+  assert.equal(papers.tds, null);
 });
 
 test("what no paper prints stays unknown", () => {

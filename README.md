@@ -66,7 +66,7 @@ How mistakes are caught:
 | Your bank statement | Never leaves. Turn on flight mode and open one: it still works. The page may only talk to our own server, and the browser enforces that |
 | What you say or type | Goes through our server to Sarvam. We don't store it |
 | Sentences that are read aloud | Only after you say yes, and separately for amounts from your statement |
-| Payslips and Form 16 as PDF | Read on the phone, like the statement. A Form 16 is never sent anywhere |
+| Payslips and Form 16 as PDF | Read on the phone, like the statement. The app never offers to send a Form 16 |
 | A photo of a payslip | Only after a yes for that photo. Sarvam keeps it for up to 45 days, and the app says so first |
 
 "Tear everything out" empties the notebook. Nothing stays behind.
@@ -80,7 +80,7 @@ How mistakes are caught:
 | Bank statements in 17 made-up layouts, printed as 29 PDFs | All 3,264 payments right. With a row missing or a digit changed, all refused |
 | Amounts spoken by the voice and heard again, in three languages | All right |
 | Payslips and Form 16 in 17 made-up layouts, printed as PDF | All read right. With a digit changed or a page missing, refused |
-| Rules for the page, the tax and the papers | 245 tests, among them 16 worked tax cases and eleven made-up people |
+| Rules for the page, the tax and the papers | 259 tests, among them 16 worked tax cases and eleven made-up people |
 | Server | 456 tests |
 
 Another model, GPT-6.3 Astra, reviewed the plan before the first line of code and the finished app after it. It found 20 problems. The worst: card dues were promised to end that never would, and a late tax return showed a refund where money was due. Every one led to a change. The sums, the reading of amounts and the server also got a test for it; what happens on the screens was checked by hand.

@@ -5,10 +5,10 @@ import { once } from "../calendar.js";
 import { amountField, button, fill, inline, link, pen, reader, row, saveFile, stuck } from "../parts.js";
 import { interestIn } from "../query.js";
 import { line } from "../say.js";
-import { addPapers, book, put, today } from "../store.js";
+import { addPapers, book, dropPapers, otherMonths, put, today } from "../store.js";
 import { both, estimate, filing, hraExempt, mustFile, settle } from "../tax.js";
 import { dateName, days, monthName, months, number, rupees, shortDate, t } from "../words.js";
-import { fromPapers, monthsLeft, withMore, yearOf } from "../year.js";
+import { fromPapers, monthsLeft, yearOf } from "../year.js";
 
 const YEARS = ["2025-26", "2026-27"];
 const CITIES = ["Delhi", "Mumbai", "Kolkata", "Chennai", "Bengaluru", "Hyderabad", "Pune", "Ahmedabad"];
@@ -18,24 +18,11 @@ const PAPER = { "2025-26": "Form 16", "2026-27": "Form 130" };
 const PAPER_COMES = { "2026-27": "2027-06-15" };
 // Things that make a return a duty, whatever someone earns.
 const CHECKS = ["foreign", "big_travel", "big_power_bill", "big_deposits"];
-const FROM_FORM = ["salary", "tds", "interest", "saved123", "own_nps", "health", "prof_tax", "hra_exempt", "exempt"];
 
 let year;
 
 const facts = () => book().tax[year] ?? {};
 const write = (change) => put({ tax: { ...book().tax, [year]: { ...facts(), ...change } } });
-
-/** Fills the fields from the papers. `from` remembers where each value came from. */
-function fillIn(papers) {
-  if (papers?.source === "form16") {
-    const found = FROM_FORM.filter((key) => papers[key] != null);
-    write({ ...Object.fromEntries(found.map((key) => [key, papers[key]])), from: { ...facts().from, ...Object.fromEntries(found.map((key) => [key, "form16"])) } });
-  } else if (papers?.source === "payslips") {
-    const more = monthsLeft(papers) === 0 ? 0 : facts().more;
-    const amounts = more == null ? { salary: null, tds: null } : withMore(papers, more, facts().usual ?? papers.usual);
-    write({ ...amounts, basic: papers.basic, hra: papers.hra, prof_tax: more === 0 ? papers.prof_tax : null, exempt: null, hra_exempt: null, from: { ...facts().from, salary: "slips", tds: amounts.tds == null ? null : "slips" } });
-  }
-}
 
 export function tax({ redraw }) {
   year ??= filing({ year: YEARS[0], today: today() }).state === "late" ? YEARS[0] : YEARS[1];
@@ -56,8 +43,6 @@ export function tax({ redraw }) {
     title: t("tax.papers"), why: t("tax.papers.why"),
     done(read) {
       addPapers(read);
-      write({ more: null, usual: null });
-      fillIn(fromPapers(book().papers, year));
       redraw();
     },
   });
@@ -73,7 +58,7 @@ export function tax({ redraw }) {
     el("p", {}, t("tax.which")), years,
     el("div", { class: "space" }, add),
     papers && remarks(papers, redraw),
-    papers?.source === "payslips" && monthsLeft(papers) > 0 && facts().more == null ? otherMonths(papers, redraw) : [
+    papers?.source === "payslips" && monthsLeft(papers) > 0 && facts().more == null ? askMonths(papers, redraw) : [
       !papers?.source && el("p", { class: "quiet" }, t("tax.or_type")),
       el("div", { class: "fields" }, field("salary", true), field("interest"), statementInterest(redraw), field("tds", true)),
       claims, result],
@@ -101,26 +86,19 @@ function remarks(papers, redraw) {
   return el("div", { class: "remarks" },
     counted.map((paper) => el("p", {}, pen("✓ "), paperLine(paper))),
     elsewhere.map((other) => el("p", {}, t("tax.elsewhere", { year: YEARS.includes(other) ? t(`tax.${other}`) : other }), " ",
-      YEARS.includes(other) && inline(t("tax.go_year"), () => { year = other; fillIn(fromPapers(book().papers, year)); redraw(); }))),
+      YEARS.includes(other) && inline(t("tax.go_year"), () => { year = other; redraw(); }))),
     twice.length > 0 && el("p", {}, t("tax.twice", { months: names(twice) })),
     two.length > 0 && el("p", {}, t("tax.both", { months: names(two) })),
     other_employer && el("p", { class: "problem" }, t("tax.other_employer")),
     source === "payslips" && el("p", { class: "quiet small" }, t("tax.gross_note", { form: PAPER[year] })),
-    link(t("attach.remove"), () => {
-      const from = facts().from ?? {};
-      const filled = Object.keys(from).filter((key) => ["form16", "slips"].includes(from[key]));
-      put({ papers: { payslips: [], forms: [] } });
-      write({ ...Object.fromEntries([...filled, "exempt", "hra_exempt", "prof_tax", "more", "usual"].map((key) => [key, null])), from: Object.fromEntries(Object.entries(from).filter(([, where]) => where === "statement")) });
-      redraw();
-    }));
+    link(t("attach.remove"), () => { dropPapers(); redraw(); }));
 }
 
 /** Months without a payslip are asked for, never filled in silently. */
-function otherMonths(papers, redraw) {
+function askMonths(papers, redraw) {
   const usual = amountField({ label: t("tax.usual"), value: papers.usual });
   const choose = (more) => {
-    write({ more, usual: usual.read() ?? papers.usual });
-    fillIn(papers);
+    otherMonths(year, more, usual.read() ?? papers.usual);
     redraw();
   };
   return stuck(el("section", { class: "note" }, el("p", { class: "ask" }, t("tax.other_months", { n: months(papers.months.length) })),
@@ -152,7 +130,7 @@ function work(papers, save) {
   const all = facts();
   if (!all.salary) return [el("p", { class: "quiet" }, t("tax.empty"))];
   const { salary, interest, tds, saved123, health, own_nps, basic, hra, rent, months: rented, prof_tax, exempt } = all;
-  const hra_exempt = basic && hra && rent && rented ? hraExempt({ year, basic, hra, rent, big_city: all.city ?? "", months: Number(rented) }) : all.hra_exempt ?? 0;
+  const hra_exempt = basic && hra && rent && rented ? hraExempt({ year, basic, hra, rent, big_city: all.city ?? "", months: Number(rented) }) : all.old_exempt ?? 0;
   const input = {
     year, salary, interest: interest ?? 0, tds: tds ?? 0, saved123: saved123 ?? 0, health: health ?? 0, own_nps: own_nps ?? 0, hra_exempt,
     prof_tax: prof_tax ?? 0, exempt: exempt ?? 0,
@@ -178,10 +156,10 @@ function work(papers, save) {
 /** Form 16 holds the employer's own sum. With the same numbers, ours must come to the same. */
 function employerSum(papers) {
   if (papers?.employer_tax == null || papers.new_regime == null) return null;
-  const { salary, interest, saved123, health, own_nps, hra_exempt, prof_tax, exempt, employer_tax: theirs } = papers;
+  const { salary, interest, saved123, health, own_nps, old_exempt, prof_tax, exempt, employer_tax: theirs } = papers;
   const mine = estimate({
     year, regime: papers.new_regime ? "new" : "old", salary, interest: interest ?? 0, saved123: saved123 ?? 0, health: health ?? 0,
-    own_nps: own_nps ?? 0, hra_exempt: hra_exempt ?? 0, prof_tax: prof_tax ?? 0, exempt: exempt ?? 0,
+    own_nps: own_nps ?? 0, hra_exempt: old_exempt ?? 0, prof_tax: prof_tax ?? 0, exempt: exempt ?? 0,
   }).tax;
   const same = Math.abs(mine - theirs) <= 10;
   return el("p", { class: same ? "pen says" : "problem" }, t(same ? "tax.same_tax" : "tax.other_tax", { theirs: rupees(theirs), mine: rupees(mine) }));

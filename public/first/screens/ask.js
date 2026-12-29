@@ -2,7 +2,7 @@
 import { el } from "../../js/dom.js";
 import { answerTo, canBuy } from "../answers.js";
 import { FACTS } from "../facts.js";
-import { answered, news } from "../heard.js";
+import { answered, doubtful, news } from "../heard.js";
 import { button, composer, link, question as note, reader, row, tell as announce } from "../parts.js";
 import { makePlan } from "../plan.js";
 import { line } from "../say.js";
@@ -70,9 +70,10 @@ export function ask({ go }) {
     }
     const reply = await server.ask({ said: words, lang: tongue, today: today(), statement: Boolean(book().statement) });
     if (reply.kind === "update") {
-      const { change, ask: key } = news(await server.tell(words, null), book().me);
+      const told = await server.tell(words, null);
+      const { change, ask: key } = news(told, book().me);
       const found = Object.keys(change).length > 0 || key;
-      return () => (found ? { lines: [line(key ? "answer.update_total" : "answer.update")], change, ask: key } : { lines: [line("tell.none")] });
+      return () => (found ? { lines: [line(key ? "answer.update_total" : "answer.update")], change, ask: key, doubts: [...doubtful(told)] } : { lines: [line("tell.none")] });
     }
     if (reply.kind === "repeat" && talk.length) return () => ({ ...talk.at(-1), words });
     return () => {
@@ -83,7 +84,7 @@ export function ask({ go }) {
   }
 
   function show(entry) {
-    const { words, lines, links = [], rows, secret, ask: key, wish, change } = entry;
+    const { words, lines, links = [], rows, secret, ask: key, wish, change, doubts = [] } = entry;
     const texts = lines.map((line) => el("p", {}, line.text));
     const mark = (i) => texts.forEach((node, n) => node.classList.toggle("reading", n === i));
     const read = secret ? reader(lines, mark, "statement") : reader(lines, mark);
@@ -101,15 +102,18 @@ export function ask({ go }) {
     // News is written down only after a look at before and after.
     const amounts = Object.entries(change ?? {}).filter(([, value]) => typeof value === "number");
     const answers = Object.entries(change ?? {}).filter(([, value]) => typeof value === "string");
-    const changes = change && !key && el("div", {},
+    const changes = change && el("div", {},
       amounts.length > 0 && el("dl", { class: "sums tight" }, amounts.map(([name, value]) =>
-        row(t(`line.${name}`), value, { note: book().me[name] != null && t("spend.use.was", { amount: rupees(book().me[name]) }) }))),
+        row(t(`line.${name}`), value, {
+          look: doubts.includes(name) ? "doubt" : "",
+          note: doubts.includes(name) ? t("tell.unsure") : book().me[name] != null && t("spend.use.was", { amount: rupees(book().me[name]) }),
+        }))),
       answers.map(([name, value]) => el("p", {}, `${t(`note.${name}`)} `, el("b", {}, t(`note.${name}.${value}`)))),
-      button(t("note.save"), () => { putMe(change); instead(written); }));
+      !key && button(t("note.save"), () => { putMe(change); instead(written); }));
     const node = el("article", { class: "answer" },
       el("p", { class: "asked" }, words),
       texts,
-      missing, changes,
+      changes, missing,
       el("div", { class: "answer-links" },
         rows?.length > 1 && el("details", { class: "how" }, el("summary", {}, t("spend.show_rows")), list(rows)),
         read,

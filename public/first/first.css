@@ -262,6 +262,7 @@ nav .talk .icon { width: 58px; height: 58px; padding: 14px; margin-top: -30px; b
 
 /* Papers that fill the tax page. */
 .attach .option { cursor: pointer; }
+.attach .busy { opacity: 0.55; pointer-events: none; }
 .attach input:focus-visible + .option { outline: 3px solid var(--ink); outline-offset: 2px; }
 .over .option, .page.over { outline: 3px dashed var(--ink); outline-offset: -6px; }
 .papers { list-style: none; }

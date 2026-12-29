@@ -19,19 +19,20 @@ function middle(values) {
 const same = (a, b) => a.month === b.month && a.gross === b.gross && a.net === b.net;
 
 function fromForms(forms) {
-  const other = sum(forms, "exempt") - sum(forms, "hra_exempt") - sum(forms, "lta_exempt");
   return {
     source: "form16",
     salary: sum(forms, "salary"),
-    tds: known(forms, "tds"),
+    // One paper without its tax would make the total look complete.
+    tds: forms.every((form) => form.tds != null) ? sum(forms, "tds") : null,
     prof_tax: known(forms, "prof_tax"),
     saved123: known(forms, "saved123"),
     own_nps: known(forms, "own_nps"),
     health: known(forms, "health"),
     interest: known(forms, "interest"),
-    hra_exempt: known(forms, "hra_exempt"),
-    // What stays free of tax under both regimes.
-    exempt: Math.max(0, other) + sum(forms, "employer_nps"),
+    // Free of tax under both regimes: the employer's NPS share, and what was left out under the new one.
+    // Rent and most other allowances of an old-regime paper count only under the old regime.
+    exempt: sum(forms, "employer_nps") + sum(forms.filter((form) => form.new_regime === true), "exempt"),
+    old_exempt: sum(forms.filter((form) => form.new_regime !== true), "exempt"),
     // Only one paper that covers everything can be compared with our own sum.
     employer_tax: forms.length === 1 && !forms[0].other_employer ? forms[0].employer_tax : null,
     new_regime: forms.length === 1 ? forms[0].new_regime : null,

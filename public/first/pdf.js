@@ -34,9 +34,13 @@ export async function pagesOf(file, { password, reading = () => {} }) {
   });
   const task = pdf.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
   let tries = 0;
-  task.onPassword = async (use) => use(await password(tries++ > 0));
+  let givenUp = null;
+  task.onPassword = (use) => password(tries++ > 0).then(use, (error) => {
+    givenUp = error;
+    task.destroy();
+  });
   const book = await task.promise.catch(() => {
-    throw new PdfProblem("file");
+    throw givenUp ?? new PdfProblem("file");
   });
   if (book.numPages > MOST_PAGES) throw new PdfProblem("too_long");
   const pages = [];
