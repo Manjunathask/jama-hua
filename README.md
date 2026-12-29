@@ -2,7 +2,7 @@
 
 **You start to earn, and the money just lies in the bank. First Salary is the elder sister who has been through it. Tell her in one sentence what comes in, what goes out and what is lying there. She writes your page: what is left, what to keep safe, and what to do next.**
 
-**Try it on your phone: [firstsalary.vercel.app](https://firstsalary.vercel.app)**. No sign-up. The pages are in English, हिन्दी and ಕನ್ನಡ, and you can talk to it in ten Indian languages.
+**Try it on your phone: [firstsalary.vercel.app](https://firstsalary.vercel.app)** · **[Watch it in two minutes](https://firstsalary.vercel.app/video/)**. No sign-up. The pages are in English, हिन्दी and ಕನ್ನಡ, and you can talk to it in ten Indian languages.
 
 ![An open school notebook. On the cover: First Salary, name Asha, subject My money. On the page, in pen: 50,000 comes in, 30,000 goes out, 20,000 is left over. "If the salary stopped today, this would last you about 6 months." Safety money is ticked. Next step, marked in yellow: give 90,000 a job.](public/first/share.png)
 
