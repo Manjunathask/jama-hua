@@ -10,7 +10,7 @@ Made for the Sarvam Year-End Hackathon 2026, track Save More Money.
 
 ## Why
 
-In my first IT job I earned ₹50,000 a month. It just lay in the bank. I didn't know what to do with it, and I didn't know whom to ask without being sold something.
+In my first IT job I earned ₹50,000 a month, and it was just lying in the bank. First Salary is meant to solve exactly that.
 
 Most apps for this answer "where did my money go?" This one starts with the question that comes before it: "what am I supposed to do with it?"
 
