@@ -59,6 +59,25 @@ export function amountIn(text) {
   return amount <= 1e8 ? amount : null;
 }
 
+const SPOKEN = /(\d[\d,]*(?:\.\d+)?)\s*(k\b|thousand|hazaa?r|saa?vira|हजार|हज़ार|हज़ार|ಸಾವಿರ|l\b|lac\b|lakhs?|laksha|लाख|ಲಕ್ಷ|cr\b|crores?|करोड़|करोड़|ಕೋಟಿ)?/giu;
+const UNITS = [[/^(k|thousand|haz|sa|हज|ಸಾ)/i, 1e3], [/^(l|लाख|ಲಕ್ಷ)/i, 1e5], [/^(c|करो|ಕೋಟಿ)/i, 1e7]];
+
+/** The amount in what someone said: "6 lakh 40 thousand", "about 52,000 rupees". Null if there is none. */
+export function amountSaid(text) {
+  const plain = text.replace(/[०-९]/g, (digit) => digit.charCodeAt(0) - 0x966).replace(/[೦-೯]/g, (digit) => digit.charCodeAt(0) - 0xce6);
+  let total = null;
+  let smallest = Infinity;
+  for (const [, digits, unit = ""] of plain.matchAll(SPOKEN)) {
+    const times = UNITS.find(([start]) => start.test(unit))?.[1] ?? 1;
+    // "6 lakh 40 thousand" goes on from the larger to the smaller. Anything else is another amount.
+    if (total !== null && times >= smallest) break;
+    total = (total ?? 0) + Number(digits.replaceAll(",", "")) * times;
+    smallest = times;
+    if (times === 1) break;
+  }
+  return total !== null && total <= 1e8 ? Math.round(total) : null;
+}
+
 export function months(n) {
   if (n < 1) return t("time.weeks");
   if (n < 18) return t(n === 1 ? "time.month" : "time.months", { n: Number.isInteger(n) ? n : n.toFixed(1) });

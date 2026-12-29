@@ -2,7 +2,7 @@
 import { el, icon } from "../../js/dom.js";
 import { everyMonth } from "../calendar.js";
 import { FACTS } from "../facts.js";
-import { button, inline, link, pen, question, reader, row, stuck } from "../parts.js";
+import { button, inline, link, pen, question, reader, row, saveFile, stuck } from "../parts.js";
 import { answered } from "../heard.js";
 import { makePlan } from "../plan.js";
 import { gained, note as remember, timeToLook } from "../progress.js";
@@ -114,10 +114,7 @@ function remind(step, plan) {
   const save = (day) => {
     const title = t(`remind.${step.id}`, { left: rupees(plan.left) });
     const times = plan.safety.months_to_go ?? step.data.months ?? 12;
-    const file = new Blob([everyMonth({ title, text: t("remind.text"), day, times: Math.min(times, 60) }, today())], { type: "text/calendar" });
-    const url = URL.createObjectURL(file);
-    el("a", { href: url, download: "first-salary.ics" }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    saveFile("first-salary.ics", "text/calendar", everyMonth({ title, text: t("remind.text"), day, times: Math.min(times, 60) }, today()));
     box.replaceChildren(el("p", { class: "pen" }, t("remind.done")));
   };
   const box = el("div", {}, link(t("remind.open"), () => box.replaceChildren(stuck(el("div", { class: "note" }, el("p", { class: "ask" }, t("remind.ask")),

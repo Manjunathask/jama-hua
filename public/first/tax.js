@@ -19,7 +19,8 @@ const cessRate = 4;
 
 // Income-tax Act 2025 §§19, 123, 124(3), 126, 428 and 516, formerly §§16, 80C, 80CCD(1B), 80D, 234F and 288A–B.
 // https://www.incometaxindia.gov.in/documents/d/guest/income_tax_act_2025_as_amended_by_fa_act_2026-pdf
-const caps = { saved123: 150000, health: 25000, own_nps: 50000 };
+// Professional tax is a deduction from salary, §16(iii) → §19. States may charge at most 2,500 a year.
+const caps = { prof_tax: 2500, saved123: 150000, health: 25000, own_nps: 50000 };
 const lateFee = { limit: 500000, lower: 1000, higher: 5000 };
 const rounding = 10;
 // Above this a surcharge is added and another form is needed. The page stops there.
@@ -76,17 +77,19 @@ function taxOn(amount, rules) {
 
 export function estimate({
   year, regime = "new", salary, interest = 0, tds = 0,
-  saved123 = 0, health = 0, hra_exempt = 0, own_nps = 0,
+  saved123 = 0, health = 0, hra_exempt = 0, own_nps = 0, prof_tax = 0, exempt = 0,
 }) {
   if (salary == null || interest == null) return null;
   const rules = regimes[regime];
   const gross = salary + interest;
-  const claims = regime === "old" ? { saved123, health, own_nps } : {};
+  const claims = regime === "old" ? { prof_tax, saved123, health, own_nps } : {};
   if (regime === "old" && hra_exempt == null) return null;
-  const hra = regime === "old" ? Math.min(salary, hra_exempt) : 0;
-  const standard = Math.min(salary - hra, rules.standard);
-  const deductions = hra > 0 ? [{ id: "hra_exempt", amount: hra }] : [];
-  let remaining = gross - hra - standard;
+  // Allowances that are free of tax, and the employer's NPS share, count under both regimes.
+  const free = Math.min(salary, exempt ?? 0);
+  const hra = regime === "old" ? Math.min(salary - free, hra_exempt) : 0;
+  const standard = Math.min(salary - free - hra, rules.standard);
+  const deductions = [{ id: "exempt", amount: free }, { id: "hra_exempt", amount: hra }].filter(({ amount }) => amount > 0);
+  let remaining = gross - free - hra - standard;
   for (const [id, claim] of Object.entries(claims)) {
     if (claim == null) return null;
     const amount = Math.min(claim, caps[id], remaining);

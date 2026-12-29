@@ -305,9 +305,9 @@ def test_a_payslip_that_does_not_add_up():
     assert not slip(net=50000).fits
 
 
-def test_missing_total_cuts_follow_from_the_rest():
+def test_without_a_printed_total_of_cuts_nothing_is_proven():
     read = slip(gross=52000, pf_cut=1800, net=50000)
-    assert (read.other, read.fits) == (200, True)
+    assert (read.other, read.fits) == (None, False)
 
 
 # The endpoints

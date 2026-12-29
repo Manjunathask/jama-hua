@@ -7,7 +7,7 @@ import { button, composer, link, question as note, reader, tell as announce } fr
 import { makePlan } from "../plan.js";
 import * as server from "../server.js";
 import { calm, nameOf } from "../sort.js";
-import { book, putMe, today } from "../store.js";
+import { book, put, putMe, today } from "../store.js";
 import { LANGUAGES, amountIn, inLanguage, lang, rupees, shortDate, t } from "../words.js";
 
 const talk = [];
@@ -95,7 +95,10 @@ export function ask({ go }) {
       el("div", { class: "answer-links" },
         rows?.length > 1 && el("details", { class: "how" }, el("summary", {}, t("spend.show_rows")), list(rows)),
         read,
-        links.filter(Boolean).map(({ label, go: where, ready }) => link(ready ? label : t(label), () => go(where)))));
+        links.filter(Boolean).map(({ label, go: where, ready, goal }) => link(ready ? label : t(label), () => {
+          if (goal) put({ goals: [...book().goals, goal] });
+          go(goal ? "goals" : where);
+        }))));
     return node;
   }
 

@@ -4,7 +4,7 @@ import { listen, wakeVoice } from "../js/voice.js";
 import { hush, say } from "./say.js";
 import * as server from "./server.js";
 import { allowReading, book, mayRead } from "./store.js";
-import { amountIn, has, lang, number, t } from "./words.js";
+import { amountIn, amountSaid, has, lang, number, t } from "./words.js";
 
 const LONGEST = 28_000;
 const LINE = 34;
@@ -37,24 +37,73 @@ export function row(label, value, { look = "", edit, note } = {}) {
   return el("div", { class: `row ${look}` }, el("dt", {}, label, note && el("small", {}, note)), el("dd", {}, right));
 }
 
-/** A field for rupees that takes "50,000", "50k" and "1.5 lakh". */
-export function amountField({ label, value, change, help, focus, done }) {
+/** A field for rupees that takes "50,000", "50k" and "1.5 lakh", typed or spoken. */
+export function amountField({ label, value, change, help, source, focus, done }) {
   const input = el("input", {
     inputmode: "decimal", autocomplete: "off", enterkeyhint: "done", maxlength: 14,
     "aria-label": label, value: value == null ? "" : number(value), placeholder: "0",
   });
+  const mic = el("button", { type: "button", class: "field-mic", "aria-label": t("field.say") }, icon("mic"));
+  const below = el("small", { class: "below", role: "status" });
   const read = () => {
     const amount = input.value.trim() === "" ? null : amountIn(input.value);
     input.classList.toggle("wrong", input.value.trim() !== "" && amount === null);
     return amount;
   };
-  input.addEventListener("input", () => change?.(read()));
+  // Large numbers are easier to check in lakh, and it says where a filled-in one came from.
+  const tellBelow = (from) => (below.textContent = [from, read() >= 100_000 && t("field.lakh", { n: Math.round(read() / 1000) / 100 })].filter(Boolean).join(" · "));
+  const set = (amount) => {
+    input.value = amount == null ? "" : number(amount);
+    tellBelow();
+    change?.(amount);
+  };
+  input.addEventListener("input", () => {
+    // Commas come by themselves while the end is being typed.
+    const plain = input.value.replace(/,/g, "");
+    if (/^\d{4,}$/.test(plain) && input.selectionStart === input.value.length) input.value = number(Number(plain));
+    tellBelow();
+    change?.(read());
+  });
   input.addEventListener("blur", () => read() !== null && (input.value = number(read())));
   input.addEventListener("keydown", (event) => event.key === "Enter" && (input.blur(), done?.(read())));
+  mic.addEventListener("click", async (event) => {
+    event.preventDefault();
+    if (mic.dataset.state === "listening") return stopNow?.();
+    if (mic.dataset.state) return;
+    try {
+      const heard = await listenOnce(1300, (state) => (mic.dataset.state = state));
+      if (!heard) return;
+      const amount = amountSaid(heard.said);
+      if (amount === null) below.textContent = t("field.no_amount", { said: heard.said.slice(0, 60) });
+      else set(amount);
+    } catch (error) {
+      below.textContent = problem(error);
+    } finally {
+      delete mic.dataset.state;
+    }
+  });
   if (focus) requestAnimationFrame(() => input.focus());
-  const field = el("label", { class: "amount-field" }, el("span", {}, label, help && el("small", {}, help)), el("span", { class: "rupee" }, "₹", input));
+  tellBelow(source);
+  const field = el("div", { class: "amount-field" }, el("label", {}, label, help && el("small", {}, help)), el("span", { class: "rupee" }, "₹", input, mic), below);
+  field.querySelector("label").addEventListener("click", () => input.focus());
   field.read = read;
   return field;
+}
+
+/** Hands a file made on the phone to the phone. */
+export function saveFile(name, type, content) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  el("a", { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Lets a file be dropped on a part of the page, for those at a computer. */
+export function dropHere(node, files) {
+  const over = (on) => (event) => { event.preventDefault(); node.classList.toggle("over", on); };
+  node.addEventListener("dragover", over(true));
+  node.addEventListener("dragleave", over(false));
+  node.addEventListener("drop", (event) => { over(false)(event); if (event.dataTransfer.files.length) files([...event.dataTransfer.files]); });
+  return node;
 }
 
 /** Shows how loud it is, and ends the recording after a silence that follows speech. */
@@ -86,6 +135,34 @@ function watch(microphone, { level, silent, pause }) {
 let turn = 0;
 let stopNow = null;
 
+/** Listens once and gives back what was heard. Null if the screen was left meanwhile. */
+async function listenOnce(pause, show) {
+  const mine = ++turn;
+  stopNow?.();
+  show("opening");
+  wakeVoice();
+  hush();
+  const opened = await listen(LONGEST);
+  if (mine !== turn) {
+    opened.stop();
+    return null;
+  }
+  stopNow = opened.stop;
+  show("listening");
+  const unwatch = watch(opened.microphone, {
+    level: (loud) => document.body.style.setProperty("--loud", loud.toFixed(2)),
+    silent: opened.stop,
+    pause,
+  });
+  const sound = await opened.sound;
+  unwatch();
+  if (mine !== turn) return null;
+  stopNow = null;
+  show("thinking");
+  const heard = await server.hear(sound);
+  return mine === turn ? heard : null;
+}
+
 /** Ends listening when the screen is left. What was recorded is thrown away, never sent. */
 export function stopListening() {
   turn++;
@@ -100,7 +177,6 @@ export function stopListening() {
  * of its own: the round button in the bar below starts it.
  */
 export function composer({ said, hint, pause = 2600, docked = false }) {
-  let recording = null;
   const idleText = t(docked ? "ask.talk" : "tell.talk");
   const label = el("span", { class: "mic-label" }, idleText);
   const mic = el("button", { type: "button", class: "mic", "aria-label": idleText }, icon("mic"));
@@ -127,34 +203,15 @@ export function composer({ said, hint, pause = 2600, docked = false }) {
     }
   }
 
+  const LABELS = { opening: "tell.listening", listening: "tell.listening", thinking: "tell.thinking" };
   node.start = async () => {
-    if (recording) return recording.stop();
+    if (node.dataset.state === "listening") return stopNow?.();
     if (["opening", "thinking"].includes(node.dataset.state)) return;
-    const mine = ++turn;
-    show("opening", t("tell.listening"));
-    wakeVoice();
-    hush();
     try {
-      const opened = await listen(LONGEST);
-      if (mine !== turn) return opened.stop();
-      recording = opened;
-      stopNow = opened.stop;
-      show("listening", t("tell.listening"));
-      const unwatch = watch(opened.microphone, {
-        level: (loud) => document.body.style.setProperty("--loud", loud.toFixed(2)),
-        silent: opened.stop,
-        pause,
-      });
-      const sound = await opened.sound;
-      unwatch();
-      recording = stopNow = null;
-      if (mine !== turn) return;
-      show("thinking", t("tell.thinking"));
-      const heard = await server.hear(sound);
-      if (mine === turn) await pass(heard.said, heard.lang ?? lang());
+      const heard = await listenOnce(pause, (state) => show(state, t(LABELS[state])));
+      if (heard) await pass(heard.said, heard.lang ?? lang());
     } catch (error) {
-      recording = null;
-      if (mine === turn) show("problem", problem(error));
+      show("problem", problem(error));
     }
   };
   mic.addEventListener("click", node.start);

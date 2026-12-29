@@ -30,16 +30,21 @@ export function firstDate(day, today) {
   return Number(at(0).slice(8)) > now ? at(0) : at(1);
 }
 
-export function everyMonth({ title, text, day, times }, today) {
-  const start = firstDate(day, today).replaceAll("-", "");
+function calendar({ id, start, rule, title, text }, today) {
   const lines = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//First Salary//EN", "BEGIN:VEVENT",
-    `UID:first-salary-${start}-${day}@firstsalary.vercel.app`, `DTSTAMP:${today.replaceAll("-", "")}T000000Z`,
-    `DTSTART:${start}T100000`, "DURATION:PT15M",
-    `RRULE:FREQ=MONTHLY;BYMONTHDAY=${day};COUNT=${times}`,
+    `UID:first-salary-${id}@firstsalary.vercel.app`, `DTSTAMP:${today.replaceAll("-", "")}T000000Z`,
+    `DTSTART:${start.replaceAll("-", "")}T100000`, "DURATION:PT15M", rule,
     `SUMMARY:${clean(title)}`, `DESCRIPTION:${clean(text)}`,
     "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${clean(title)}`, "TRIGGER:PT0M", "END:VALARM",
     "END:VEVENT", "END:VCALENDAR",
   ];
-  return lines.map(fold).join("\r\n") + "\r\n";
+  return lines.filter(Boolean).map(fold).join("\r\n") + "\r\n";
 }
+
+export function everyMonth({ title, text, day, times }, today) {
+  const start = firstDate(day, today);
+  return calendar({ id: `${start.replaceAll("-", "")}-${day}`, start, rule: `RRULE:FREQ=MONTHLY;BYMONTHDAY=${day};COUNT=${times}`, title, text }, today);
+}
+
+export const once = ({ title, text, date }, today) => calendar({ id: `once-${date}`, start: date, title, text }, today);

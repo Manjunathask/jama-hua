@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { overview, runQuery } from "../../public/first/query.js";
+import { interestIn, overview, runQuery } from "../../public/first/query.js";
 
 const today = "2027-01-03";
 function row(date, text, amount) {
@@ -149,4 +149,12 @@ test("every answer includes its inputs and the requested range even without matc
     assert.deepEqual(empty.rows, []);
     assert.deepEqual(empty.period, { from: "2026-10-23", to: "2027-01-02" });
   }
+});
+
+test("interest belongs to the tax year in which it was paid", () => {
+  const paid = (date, amount, text = "SB INTEREST CREDIT") => ({ date, text, in: amount, out: 0, balance: 0, page: 1 });
+  const all = [paid("2026-03-31", 300), paid("2026-06-30", 184), paid("2026-09-30", 200), paid("2026-10-02", 9000, "NEFT CR SALARY")];
+  assert.deepEqual(interestIn(all, {}, "2026-27"), { amount: 384, from: "2026-06-30", to: "2026-10-02" });
+  assert.deepEqual(interestIn(all, {}, "2025-26"), { amount: 300, from: "2026-03-31", to: "2026-03-31" });
+  assert.equal(interestIn(all, {}, "2024-25"), null);
 });

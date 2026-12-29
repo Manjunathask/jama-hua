@@ -1,6 +1,6 @@
 // Everything the notebook holds. It lives in this browser and nowhere else.
 const KEY = "first-salary";
-const FRESH = { lang: null, opened: false, name: "", me: {}, goals: [], tax: {}, statement: null, learnt: {}, later: [], history: [], aloud: [], slip: null };
+const FRESH = { lang: null, opened: false, name: "", me: {}, goals: [], tax: {}, statement: null, learnt: {}, later: [], history: [], aloud: [], papers: { payslips: [], forms: [] } };
 
 function read() {
   try {
@@ -39,10 +39,29 @@ export const putMe = (change, source = null) =>
 export const mayRead = (from) => isExample() || mine.aloud.includes(from);
 export const allowReading = (from) => put({ aloud: [...new Set([...mine.aloud, from])] });
 
+/** Keeps the amounts of payslips and Form 16, never the papers themselves. The same one is kept once. */
+export function addPapers(read) {
+  const { payslips, forms } = book().papers;
+  const seen = new Set([...payslips, ...forms].map((paper) => JSON.stringify(paper)));
+  const fresh = read.filter((paper) => {
+    const text = JSON.stringify(paper.payslip ?? paper.form16);
+    return !seen.has(text) && seen.add(text);
+  });
+  put({ papers: {
+    payslips: [...payslips, ...fresh.filter((paper) => paper.payslip).map((paper) => paper.payslip)],
+    forms: [...forms, ...fresh.filter((paper) => paper.form16).map((paper) => paper.form16)],
+  } });
+}
+
 /** Takes the statement away, with everything that was learnt from it. */
 export function dropStatement() {
   const { source, ...me } = mine.me;
-  put({ statement: null, learnt: {}, me });
+  const tax = Object.fromEntries(Object.entries(mine.tax).map(([year, facts]) => {
+    if (facts.from?.interest !== "statement") return [year, facts];
+    const { interest, ...from } = facts.from;
+    return [year, { ...facts, interest: null, from }];
+  }));
+  put({ statement: null, learnt: {}, me, tax });
 }
 
 export const borrow = (example) => (borrowed = { ...FRESH, lang: mine.lang, ...example });

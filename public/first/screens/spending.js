@@ -1,7 +1,7 @@
 // Where the money goes. A bank statement is read here, on the phone, and never uploaded.
 import { el } from "../../js/dom.js";
 import { grouped } from "../lists.js";
-import { button, link, pen, row, stuck, tell as announce } from "../parts.js";
+import { button, dropHere, link, pen, row, stuck, tell as announce } from "../parts.js";
 import { MOST_PAGES, pagesOf, prepare } from "../pdf.js";
 import { overview } from "../query.js";
 import { MONEY_OUT, calm, nameOf, normalise, sortRow } from "../sort.js";
@@ -75,7 +75,7 @@ function intro({ redraw, go }) {
     el("h2", {}, t("spend.safe")),
     el("ul", { class: "dots" }, el("li", {}, t("spend.safe.1")), flight, el("li", {}, t("spend.safe.3"))),
     el("details", { class: "how" }, el("summary", {}, t("spend.get")), el("p", {}, t("spend.get.how"))));
-  return screen;
+  return dropHere(screen, ([pdf]) => open(pdf, false));
 }
 
 function result({ go, redraw }) {

@@ -1,5 +1,6 @@
 // What the notebook holds, what leaves the phone, and how to tear it all out.
 import { el } from "../../js/dom.js";
+import { forgetPassword } from "../attach.js";
 import { button, link, stuck, tell as announce } from "../parts.js";
 import { forget } from "../say.js";
 import { book, put, tearOut } from "../store.js";
@@ -9,14 +10,14 @@ import { forgetTalk } from "./ask.js";
 const CODE = "https://github.com/Manjunathask/jama-hua";
 
 export function data({ go, redraw }) {
-  const { name, me, goals, tax, statement, learnt, slip, history } = book();
+  const { name, me, goals, tax, statement, learnt, papers, history } = book();
   const holds = [
     name && t("data.name"),
     Object.values(me).some((value) => value != null) && t("data.numbers"),
     history.length > 0 && t("data.history"),
     goals.length > 0 && t("data.goals"),
     Object.keys(tax).length > 0 && t("data.tax"),
-    slip && t("data.slip"),
+    papers.payslips.length + papers.forms.length > 0 && t("data.papers"),
     statement && t("data.statement", { rows: statement.rows.length }),
     Object.keys(learnt).length > 0 && t("data.learnt"),
   ].filter(Boolean);
@@ -29,6 +30,7 @@ export function data({ go, redraw }) {
 
   async function tear() {
     forgetTalk();
+    forgetPassword();
     tearOut();
     await forget();
     document.querySelector(".page").classList.add("torn");

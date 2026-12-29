@@ -48,9 +48,8 @@ def to_slip(raw: dict) -> Slip:
 
     gross, cuts, net = amount("gross"), amount("all_cuts"), amount("net")
     pf, tds = amount("pf_cut"), amount("tds")
-    if cuts is None and gross is not None and net is not None:
-        cuts = gross - net
     other = None if cuts is None else cuts - (pf or 0) - (tds or 0)
+    # Only three printed amounts can prove each other.
     fits = None not in (gross, cuts, net) and abs(gross - cuts - net) <= 1 and other >= 0
     month = fields.read("wage_month", month_in).value
     return Slip(

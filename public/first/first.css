@@ -67,6 +67,7 @@ small { font-size: 16px; }
 .small { font-size: 16px; }
 .space-above { margin-top: var(--line); }
 .says { margin-top: var(--line); font-size: 23px; font-weight: 400; }
+p > .pen, li > .pen { line-height: 1; }
 .pen { font-family: var(--pen); font-weight: 700; color: var(--ink); }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .date { font-size: 18px; white-space: nowrap; font-weight: 400; }
@@ -137,9 +138,15 @@ small { font-size: 16px; }
 .answer-row .amount-field { flex: 1 1 150px; }
 .note .link { margin: 6px 0 -6px; font-weight: 500; font-size: 16px; }
 .amount-field { display: block; }
-.amount-field > span:first-child { display: block; line-height: 24px; }
+.amount-field > span:first-child, .amount-field > label { display: block; line-height: 24px; }
 .amount-field small { display: block; color: var(--quiet); line-height: 21px; }
 .rupee { display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 12px; background: var(--card); border-radius: 6px; box-shadow: 0 0 0 1px var(--edge); font: 700 23px / 1 var(--pen); color: var(--ink); }
+.below { min-height: 0; margin-top: 3px; font-size: 15px; }
+.below:empty { display: none !important; }
+.field-mic { flex: none; display: grid; place-items: center; width: 44px; height: 46px; margin-right: -12px; color: var(--quiet); }
+.field-mic .icon { width: 22px; height: 22px; }
+.field-mic[data-state="listening"] { color: #fff; background: var(--red); border-radius: 0 6px 6px 0; }
+.field-mic:is([data-state="opening"], [data-state="thinking"]) { opacity: 0.4; }
 .rupee:focus-within { box-shadow: 0 0 0 2.5px var(--ink); }
 .rupee input { width: 100%; min-width: 0; height: 46px; outline: none; }
 .rupee input::placeholder { color: #b9c2cc; }
@@ -187,7 +194,7 @@ nav .talk .icon { width: 58px; height: 58px; padding: 14px; margin-top: -30px; b
 /* Tax, spending and goals. */
 .choice[aria-checked="true"] { box-shadow: 0 0 0 2.5px var(--ink); }
 .fields { display: grid; gap: 16px; margin-top: var(--line); }
-.fields .amount-field > span:first-child { font-weight: 600; margin-bottom: 5px; }
+.fields .amount-field > :is(span:first-child, label) { font-weight: 600; margin-bottom: 5px; }
 .fields small { font-weight: 400; }
 .text, select { width: 100%; min-width: 0; height: 46px; outline: none; }
 .text { padding: 0 14px; background: var(--card); border-radius: 6px; box-shadow: 0 0 0 1px var(--edge); }
@@ -228,7 +235,7 @@ nav .talk .icon { width: 58px; height: 58px; padding: 14px; margin-top: -30px; b
 .form { display: grid; gap: 14px; padding-top: 6px; }
 .form .chips { margin-top: 0; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.pair .amount-field > span:first-child, .form > .amount-field > span:first-child { margin-bottom: 4px; }
+.pair .amount-field > label, .form > .amount-field > span:first-child { margin-bottom: 4px; }
 
 .see { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .see .inline { padding: 0; min-height: var(--line); }
@@ -252,3 +259,12 @@ nav .talk .icon { width: 58px; height: 58px; padding: 14px; margin-top: -30px; b
 [data-screen="ask"][data-voice="thinking"] nav .talk .icon { opacity: 0.55; }
 
 .answer-links .how[open] { flex-basis: 100%; }
+
+/* Papers that fill the tax page. */
+.attach .option { cursor: pointer; }
+.attach input:focus-visible + .option { outline: 3px solid var(--ink); outline-offset: 2px; }
+.over .option, .page.over { outline: 3px dashed var(--ink); outline-offset: -6px; }
+.papers { list-style: none; }
+.papers li > p:first-child { margin-top: 6px; }
+.papers .consent { margin-top: 12px; }
+.note .amount-field { margin-top: 12px; }

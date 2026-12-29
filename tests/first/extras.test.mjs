@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { everyMonth, firstDate } from "../../public/first/calendar.js";
+import { everyMonth, firstDate, once } from "../../public/first/calendar.js";
 import { FACTS } from "../../public/first/facts.js";
 import { grown, table } from "../../public/first/grow.js";
 import { gained, note, timeToLook } from "../../public/first/progress.js";
@@ -72,4 +72,11 @@ test("the server explains with the same numbers as the page", async () => {
     card_rate: String(FACTS.card_rate.value),
     insured: `₹${digits.format(FACTS.insured.value)}`,
   });
+});
+
+test("a reminder for one day", () => {
+  const file = once({ title: "Tax return", text: "Form 130 is here", date: "2027-06-15" }, "2026-12-29");
+  assert.match(file, /DTSTART:20270615T100000\r\n/);
+  assert.ok(!file.includes("RRULE"));
+  assert.ok(!file.includes("\r\n\r\n"));
 });

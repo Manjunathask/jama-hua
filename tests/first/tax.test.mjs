@@ -302,3 +302,17 @@ test("rent for three months does not count for twelve", () => {
   assert.equal(both({ ...input, hra_exempt: hraExempt({ ...rent, months: 12 }) }).cheaper, "old");
   assert.equal(both({ ...input, hra_exempt: hraExempt({ ...rent, months: 3 }) }).cheaper, "new");
 });
+
+test("professional tax lowers only the old tax", () => {
+  const input = { year, salary: 900000, prof_tax: 2400 };
+  assert.equal(estimate({ ...input, regime: "new" }).income, 825000);
+  assert.equal(estimate({ ...input, regime: "old" }).income, 847600);
+  assert.equal(estimate({ ...input, prof_tax: 9000, regime: "old" }).income, 847500);
+});
+
+test("allowances that are free of tax count under both", () => {
+  const input = { year, salary: 900000, exempt: 20000 };
+  assert.equal(estimate({ ...input, regime: "new" }).income, 805000);
+  assert.equal(estimate({ ...input, regime: "old" }).income, 830000);
+  assert.equal(estimate({ year, salary: 50000, exempt: 90000, regime: "new" }).income, 0);
+});

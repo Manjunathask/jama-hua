@@ -46,7 +46,8 @@ export function canBuy(wish, me, plan) {
   if (result.months) Object.assign(values, { months: months(result.months), when: monthName(result.when) });
   const lines = [line(`answer.afford.${result.state}`, values)];
   if (result.months && me.income !== "steady") lines.push(line("answer.uncertain"));
-  return { lines, links: [toPage] };
+  const goal = result.when && { name: wish.thing?.slice(0, 24) || t("goals.idea.any"), amount: wish.price, saved: Math.min(plan.free, wish.price), by: result.when };
+  return { lines, links: [goal && { label: "answer.make_goal", goal }, toPage] };
 }
 
 /** What was asked for in words: "last month" as "in November 2026". */

@@ -233,3 +233,14 @@ export function runQuery(query, rows, learnt, today) {
     default: return { ...answer, problem: "unknown_op" };
   }
 }
+
+/** Interest that the bank paid in a tax year, with the days the statement covers of it. Null if there is none. */
+export function interestIn(rows, learnt, year) {
+  const start = Number(year.slice(0, 4));
+  const [from, to] = [`${start}-04-01`, `${start + 1}-03-31`];
+  const inYear = rows.filter(row => row.date >= from && row.date <= to);
+  const amount = inYear.filter(row => sortRow(row, learnt) === "interest").reduce((total, row) => total + row.in, 0);
+  if (!amount) return null;
+  const dates = inYear.map(row => row.date).sort();
+  return { amount, from: dates[0], to: dates[dates.length - 1] };
+}
